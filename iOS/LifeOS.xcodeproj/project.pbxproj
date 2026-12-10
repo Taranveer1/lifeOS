@@ -1,0 +1,1762 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		03320E3BF02B35CB602ADE61 /* RestaurantOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19CE81A6EBC29E415375107 /* RestaurantOrder.swift */; };
+		04D711A538CDB83A0624288D /* TaskBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E47FA38CE50D874A989B542 /* TaskBoard.swift */; };
+		06A4C4B7801C3E91BEE1D942 /* FitnessHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48A3002E761958330ACD2BF9 /* FitnessHub.swift */; };
+		075A216D7C4538D23157462F /* TodayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DEB527E91D06388B9D49084 /* TodayWidget.swift */; };
+		0E315FE7BFAF7F654BD31C76 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		1018E8881B9D22DF04E305CB /* MobileNet-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6367B31E646B7E4BFB54A558 /* MobileNet-License.txt */; };
+		11DECE588BCCD4A7E60B40FA /* MobileSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85259EC7C41CAE7ED5EEB648 /* MobileSettings.swift */; };
+		17B0307B221CB25E8C5F003A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		1DBA3385A702B60D5F5CAECC /* TodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */; };
+		27143A9782EE0E16E050B8AA /* ScreenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */; };
+		2C3DDBD90349910ACC0DA601 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DBEB4244C00AC68784FF86DC /* Foundation.framework */; };
+		324B19427AD55D5CEF973D82 /* TaskBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E47FA38CE50D874A989B542 /* TaskBoard.swift */; };
+		35A9BACB2A71E960BBBEA006 /* HealthTrends.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B0718C8C95B6A6FD165704 /* HealthTrends.swift */; };
+		379BAEA8BEBA25AAACF3FBAC /* PersonalBreakTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 384407DF53A1E69047D5FB89 /* PersonalBreakTests.swift */; };
+		388FFEF3E81439BEE22F8C67 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		38F7233DD2A39BC804DC0B90 /* AgendaServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C25D716E2E0C066ADB2046A /* AgendaServices.swift */; };
+		3A1897A0E3C6638D171BC505 /* ScreenTimePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5481213CB6879C78BB4867EF /* ScreenTimePage.swift */; };
+		3A71319BA5BCF9A86249A0F6 /* ScreenAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79B8B9AE513250EBC677708 /* ScreenAction.swift */; };
+		3B7EA62E9D52D7B71DB6862C /* DayComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D647E5937B3D108EAC69802 /* DayComponents.swift */; };
+		44A7360AFA24439E4EBFC1F9 /* ScreenReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EFF2A379ECFCE8EAAA7E8F1 /* ScreenReport.swift */; };
+		4A9995EE5CDB03D3E8008099 /* Foods.json in Resources */ = {isa = PBXBuildFile; fileRef = 5263377EB0A58944188024B0 /* Foods.json */; };
+		4ED829DC9B8148CF22DE8A16 /* TaskReminderBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F00069F51C17D8BB1EA02E /* TaskReminderBridge.swift */; };
+		5085B80B9EFFFF7CF74EC8E9 /* Endurance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A50849C7E17F934D4F75613 /* Endurance.swift */; };
+		5E3FFED7373F610922C39D75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B54FBC8EF2556B9EC894EEC3 /* Assets.xcassets */; };
+		606C8BD60345E4FBD21B3C94 /* FoodSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7FB7AC318EC591FC0BC595B /* FoodSheet.swift */; };
+		60E08647E2DECBC4F92D51FD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		6118B8F2E95B65AD90B70D1C /* ScreenTimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86237500E6D50372B48E3FF /* ScreenTimeStore.swift */; };
+		61CE6A6BE7099BCA2B3444EC /* ScreenMonitor.appex in Embed Screen Time Extensions */ = {isa = PBXBuildFile; fileRef = 0CB8052B901BFEC3F2FE8314 /* ScreenMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		67E59C895A68D9D2571DE818 /* RestaurantOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19CE81A6EBC29E415375107 /* RestaurantOrder.swift */; };
+		6ACEBA1EA4795D6540321BEE /* Coach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BDF61AB6FB8DCD1ED8F17A /* Coach.swift */; };
+		6BEB4C006FB85E534E2D7D22 /* MobileNetV2Int8LUT.mlmodel in Sources */ = {isa = PBXBuildFile; fileRef = F3AE06D12A02832E489138BA /* MobileNetV2Int8LUT.mlmodel */; };
+		6C7A23703E5CCB0E64ADB224 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2425AA21446EA1825BB529E /* Activity.swift */; };
+		6D3DDE06EED7168683A202BD /* Training.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B8A2267B9FD61814BEA10EF /* Training.swift */; };
+		6EE508634E120A91454E8296 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2425AA21446EA1825BB529E /* Activity.swift */; };
+		7020ECA9A6D1B5FB407954E3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		724DFFC7462C2860009E98B6 /* ScreenTimePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5481213CB6879C78BB4867EF /* ScreenTimePage.swift */; };
+		72F8B10581C8F2A56FFC4294 /* ScreenReport.appex in Embed Screen Time Report */ = {isa = PBXBuildFile; fileRef = 4D2B6AC16996D4C226580E17 /* ScreenReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7362940729458113D2C1BA66 /* WorkspaceTaskFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CA513A368948BE6A4CDD5B /* WorkspaceTaskFile.swift */; };
+		74D95F3DEFC9796A4B17A215 /* FoodScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA7C70CF72518D976FE82C0 /* FoodScanTests.swift */; };
+		74F7B9C6DB4BADC35BAA9219 /* TodayWidget.appex in Embed Today Widget */ = {isa = PBXBuildFile; fileRef = 3FABCF6877D01C0573567CBB /* TodayWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		74FC1CDCDBEE71438AA72103 /* Progress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9D434DAA938E5D6EBCDA4E /* Progress.swift */; };
+		7A12E31557074D44A3CA3B78 /* FitnessHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48A3002E761958330ACD2BF9 /* FitnessHub.swift */; };
+		7BE718D6C189687009B60150 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DBEB4244C00AC68784FF86DC /* Foundation.framework */; };
+		7E592C0CBB8A7ABDD35F91D3 /* PlanHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = B658F619509306720C504A3B /* PlanHub.swift */; };
+		7E7022A9F41A79955FC4A5B3 /* Pantry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31F4C632981A3B6991D5DD9D /* Pantry.swift */; };
+		84F6D0BC268A89163361FBC8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DBEB4244C00AC68784FF86DC /* Foundation.framework */; };
+		852526461E0FCD4B22624496 /* TaskReminderBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F00069F51C17D8BB1EA02E /* TaskReminderBridge.swift */; };
+		877D5F230ED0910BF32EB2EB /* ScreenPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18909F6CF7231616244A2C3C /* ScreenPolicyTests.swift */; };
+		8A6856F9147B112C65F7A30D /* ScreenMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FE529F0E4E6ACBDD13636F9 /* ScreenMonitor.swift */; };
+		8A7709089B6B533CD2A955E3 /* LifeOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14AA1AAD74E9517D793AF3A8 /* LifeOSApp.swift */; };
+		8E7B9DABAA0A0A6C19012213 /* Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1D4EC2FE6357C4F1B52377 /* Scanning.swift */; };
+		8FEDF2BEBBBD8F3744D3FA7B /* WorkspaceTaskFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CA513A368948BE6A4CDD5B /* WorkspaceTaskFile.swift */; };
+		92C8BDD6D5B45B0277E39A90 /* Performance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6819287D1E55C14E398875A8 /* Performance.swift */; };
+		93989E3F902FDD3E8D2EE0C9 /* AgendaServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C25D716E2E0C066ADB2046A /* AgendaServices.swift */; };
+		94B21D2E614E4E171B870019 /* FoodSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7FB7AC318EC591FC0BC595B /* FoodSheet.swift */; };
+		96D49C196DCFD0895F5D35A6 /* TodaySurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A32E5FCF4FF2D91CE49B89 /* TodaySurface.swift */; };
+		9965C4C084463CD7CB523103 /* Coach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BDF61AB6FB8DCD1ED8F17A /* Coach.swift */; };
+		A07F40DE51CF0AAA9BA76DF1 /* Performance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6819287D1E55C14E398875A8 /* Performance.swift */; };
+		A42CFB3DA792CAB643AA7165 /* DayComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D647E5937B3D108EAC69802 /* DayComponents.swift */; };
+		A6633C7332E58288B5B581AA /* MobileSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85259EC7C41CAE7ED5EEB648 /* MobileSettings.swift */; };
+		A6C03BA0CD52A964F0AD1852 /* LifeHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8F3FEF4B1D12763BA0F8AB /* LifeHome.swift */; };
+		A754D7DA464C52A214636CEA /* ScreenShield.appex in Embed Screen Time Extensions */ = {isa = PBXBuildFile; fileRef = 00DD4DC04E92C9F2C517DA16 /* ScreenShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A9A555633DBB37210F59988C /* ScreenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */; };
+		ABA15A73495FFE42D20482C9 /* LifeHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8F3FEF4B1D12763BA0F8AB /* LifeHome.swift */; };
+		ADFF1D84C270C021AFD4E3DF /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3900D94A37E4993F14A792 /* Journal.swift */; };
+		AE9C5A44F81187FBF9DFE62F /* TodaySurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A32E5FCF4FF2D91CE49B89 /* TodaySurface.swift */; };
+		B31D9724035F4290267639C4 /* JournalFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEA23098163DD328E951F31 /* JournalFlowTests.swift */; };
+		B5B666E629179BA361F392D7 /* HealthTrends.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B0718C8C95B6A6FD165704 /* HealthTrends.swift */; };
+		B893DA9C49B9BE78EF3C2E11 /* TodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */; };
+		BBD55172DC0D34133C626796 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3900D94A37E4993F14A792 /* Journal.swift */; };
+		BCDA1AA570F92384B8EF9E1E /* Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1D4EC2FE6357C4F1B52377 /* Scanning.swift */; };
+		BD53C1EB57D504001CD1436E /* MobileNet-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6367B31E646B7E4BFB54A558 /* MobileNet-License.txt */; };
+		C10F5CE6E076E1450868BE15 /* TodayWidget.appex in Embed Today Widget */ = {isa = PBXBuildFile; fileRef = 3FABCF6877D01C0573567CBB /* TodayWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C4AB7F6FC04474337F144E52 /* Training.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B8A2267B9FD61814BEA10EF /* Training.swift */; };
+		C603028A13D9141FF03FF844 /* ScreenAction.appex in Embed Screen Time Extensions */ = {isa = PBXBuildFile; fileRef = 949A3C06B9016324FFF15663 /* ScreenAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C89149FCDAE8935F35A1C8CF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		CCB8C5445B3AE24AE2C0B93D /* Pantry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31F4C632981A3B6991D5DD9D /* Pantry.swift */; };
+		CE7DD96A59FDFF43995039A5 /* PlanHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = B658F619509306720C504A3B /* PlanHub.swift */; };
+		CEFF4F3D5ECE891306465203 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532E054418E3129C22D5EE8D /* Design.swift */; };
+		D159C87AA75A49778ACE4A11 /* Progress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9D434DAA938E5D6EBCDA4E /* Progress.swift */; };
+		D2B25756FB088BEE8576DA4A /* ScreenShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C35B225634104869D120559 /* ScreenShield.swift */; };
+		D30C4E4DD11459FD65CE07C4 /* Foods.json in Resources */ = {isa = PBXBuildFile; fileRef = 5263377EB0A58944188024B0 /* Foods.json */; };
+		D3A543A0214D6A01EDF27211 /* DunkinMenu.json in Resources */ = {isa = PBXBuildFile; fileRef = D3A543A0214D6A01EDF27210 /* DunkinMenu.json */; };
+		D3A543A0214D6A01EDF27212 /* DunkinMenu.json in Resources */ = {isa = PBXBuildFile; fileRef = D3A543A0214D6A01EDF27210 /* DunkinMenu.json */; };
+		D74DB804285A86D433A4C029 /* Banana.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 6FAEA32D05CA2A4D0BD4E0F0 /* Banana.jpg */; };
+		D7EEAFFC1F6E597079E89086 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B54FBC8EF2556B9EC894EEC3 /* Assets.xcassets */; };
+		DD25981FA29992F8AB8E8F08 /* MobileNetV2Int8LUT.mlmodel in Sources */ = {isa = PBXBuildFile; fileRef = F3AE06D12A02832E489138BA /* MobileNetV2Int8LUT.mlmodel */; };
+		DE051CFDDD36F4B7FFB12BB9 /* TodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */; };
+		DF120117D633044C72B474F7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B78ED9D57BE013942D3358D /* Foundation.framework */; };
+		E8CBD10A7E4E0B31DBEB6E5F /* PlanningLane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13F9655C0144AF8D2281DAF /* PlanningLane.swift */; };
+		EA365B1FB2EDCED463E335A7 /* LifeOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14AA1AAD74E9517D793AF3A8 /* LifeOSApp.swift */; };
+		F0BD71F597D8E558E8E419F6 /* ScreenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */; };
+		F6D8EA37C3E2A6D09AF24B63 /* PlanningLane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13F9655C0144AF8D2281DAF /* PlanningLane.swift */; };
+		FA91ABE958570CB1E6BA3679 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532E054418E3129C22D5EE8D /* Design.swift */; };
+		FDEF9276D4EF5A1C4A17964B /* Endurance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A50849C7E17F934D4F75613 /* Endurance.swift */; };
+		FE66F9E8EAA8F86D1AB81986 /* ScreenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0E7A959E17DCA985710053C5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4CEB86841DBB2157F899D54B;
+			remoteInfo = LifeOS;
+		};
+		1D1197868B9EFC4A3046498A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CD8B6B18B2A8A84183CBC45D;
+			remoteInfo = ScreenMonitor;
+		};
+		31430A99CFFEBEE3DEAAB180 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7B6D3B9C228F94819471F927;
+			remoteInfo = ScreenReport;
+		};
+		67354749721F72557996B434 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 21FB1F0477C92C88BE2F0136;
+			remoteInfo = "LifeOS Personal";
+		};
+		76F1E3300A83EB6BDF7A3A24 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2EAA62144B289EF000DA73C6;
+			remoteInfo = ScreenShield;
+		};
+		88B73F022A5F1558E1F4F530 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4CEB86841DBB2157F899D54B;
+			remoteInfo = LifeOS;
+		};
+		A4ED59047C1D05FAD7E6E192 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 20246D260379B1AE9C41C756;
+			remoteInfo = TodayWidget;
+		};
+		AE6C2B0A9A1B428F2D220A1D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 20246D260379B1AE9C41C756;
+			remoteInfo = TodayWidget;
+		};
+		CD09E7B46C0A4607CE19E9F7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3DF7261CBE5159E5667B5D1F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 19D4F618C7BA53CE50857056;
+			remoteInfo = ScreenAction;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		2BA84B88DB3F891D8F580350 /* Embed Today Widget */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C10F5CE6E076E1450868BE15 /* TodayWidget.appex in Embed Today Widget */,
+			);
+			name = "Embed Today Widget";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		37D985502EC98495CFFB4D1C /* Embed Screen Time Report */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				72F8B10581C8F2A56FFC4294 /* ScreenReport.appex in Embed Screen Time Report */,
+			);
+			name = "Embed Screen Time Report";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3D5908A43D54249786C544A7 /* Embed Screen Time Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				61CE6A6BE7099BCA2B3444EC /* ScreenMonitor.appex in Embed Screen Time Extensions */,
+				A754D7DA464C52A214636CEA /* ScreenShield.appex in Embed Screen Time Extensions */,
+				C603028A13D9141FF03FF844 /* ScreenAction.appex in Embed Screen Time Extensions */,
+			);
+			name = "Embed Screen Time Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		778096FD903D2485C0F79965 /* Embed Today Widget */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				74F7B9C6DB4BADC35BAA9219 /* TodayWidget.appex in Embed Today Widget */,
+			);
+			name = "Embed Today Widget";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		00DD4DC04E92C9F2C517DA16 /* ScreenShield.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScreenShield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		037EA2B218AFFF5E48B3F570 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		07770662924F22F5C1287B05 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		0C35B225634104869D120559 /* ScreenShield.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenShield.swift; sourceTree = "<group>"; };
+		0CB8052B901BFEC3F2FE8314 /* ScreenMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScreenMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D1D4EC2FE6357C4F1B52377 /* Scanning.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Scanning.swift; sourceTree = "<group>"; };
+		0F9357F59983ED4A6042985C /* Today.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Today.entitlements; sourceTree = "<group>"; };
+		14AA1AAD74E9517D793AF3A8 /* LifeOSApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LifeOSApp.swift; sourceTree = "<group>"; };
+		16E4D737BD539DFFCEC42AF4 /* LifeOSPersonal.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = LifeOSPersonal.entitlements; sourceTree = "<group>"; };
+		18909F6CF7231616244A2C3C /* ScreenPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenPolicyTests.swift; sourceTree = "<group>"; };
+		1EFF2A379ECFCE8EAAA7E8F1 /* ScreenReport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenReport.swift; sourceTree = "<group>"; };
+		2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenPolicy.swift; sourceTree = "<group>"; };
+		2B8A2267B9FD61814BEA10EF /* Training.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Training.swift; sourceTree = "<group>"; };
+		316827DB4C5B464BE240CBFC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		31F4C632981A3B6991D5DD9D /* Pantry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Pantry.swift; sourceTree = "<group>"; };
+		32EE30816F8F6FBCE6506ABF /* LifeOS Personal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "LifeOS Personal.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		33F00069F51C17D8BB1EA02E /* TaskReminderBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TaskReminderBridge.swift; path = ../Sources/LifeOS/TaskReminderBridge.swift; sourceTree = "<group>"; };
+		34CA513A368948BE6A4CDD5B /* WorkspaceTaskFile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceTaskFile.swift; sourceTree = "<group>"; };
+		384407DF53A1E69047D5FB89 /* PersonalBreakTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PersonalBreakTests.swift; sourceTree = "<group>"; };
+		3B594EFA8F0E00D76D5B1CD5 /* ScreenShield.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ScreenShield.entitlements; sourceTree = "<group>"; };
+		3D647E5937B3D108EAC69802 /* DayComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayComponents.swift; sourceTree = "<group>"; };
+		3FABCF6877D01C0573567CBB /* TodayWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TodayWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3FE529F0E4E6ACBDD13636F9 /* ScreenMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenMonitor.swift; sourceTree = "<group>"; };
+		42DFADD34855BEA046A9D485 /* ScreenAction.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ScreenAction.entitlements; sourceTree = "<group>"; };
+		48A3002E761958330ACD2BF9 /* FitnessHub.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FitnessHub.swift; sourceTree = "<group>"; };
+		4D2B6AC16996D4C226580E17 /* ScreenReport.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScreenReport.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5263377EB0A58944188024B0 /* Foods.json */ = {isa = PBXFileReference; includeInIndex = 1; path = Foods.json; sourceTree = "<group>"; };
+		D3A543A0214D6A01EDF27210 /* DunkinMenu.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = DunkinMenu.json; sourceTree = "<group>"; };
+		532E054418E3129C22D5EE8D /* Design.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		5481213CB6879C78BB4867EF /* ScreenTimePage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenTimePage.swift; sourceTree = "<group>"; };
+		54B0718C8C95B6A6FD165704 /* HealthTrends.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthTrends.swift; sourceTree = "<group>"; };
+		5DEB527E91D06388B9D49084 /* TodayWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TodayWidget.swift; sourceTree = "<group>"; };
+		5E47FA38CE50D874A989B542 /* TaskBoard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskBoard.swift; sourceTree = "<group>"; };
+		5F8F3FEF4B1D12763BA0F8AB /* LifeHome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LifeHome.swift; sourceTree = "<group>"; };
+		620899B19D8695C05F4D86FA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		6367B31E646B7E4BFB54A558 /* MobileNet-License.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "MobileNet-License.txt"; sourceTree = "<group>"; };
+		6819287D1E55C14E398875A8 /* Performance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Performance.swift; sourceTree = "<group>"; };
+		6FAEA32D05CA2A4D0BD4E0F0 /* Banana.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = Banana.jpg; sourceTree = "<group>"; };
+		7B3900D94A37E4993F14A792 /* Journal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
+		7B78ED9D57BE013942D3358D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		7E9D434DAA938E5D6EBCDA4E /* Progress.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Progress.swift; sourceTree = "<group>"; };
+		85259EC7C41CAE7ED5EEB648 /* MobileSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileSettings.swift; sourceTree = "<group>"; };
+		8A50849C7E17F934D4F75613 /* Endurance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Endurance.swift; sourceTree = "<group>"; };
+		8A7549220E9D183F6CB3D213 /* ScreenMonitor.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ScreenMonitor.entitlements; sourceTree = "<group>"; };
+		8D623CFE7F4239F646AC7A7E /* LifeOS.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = LifeOS.entitlements; sourceTree = "<group>"; };
+		8DF6187EBC01BA3F43B104AF /* LifeOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LifeOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		936A2069961C894FD640BE3D /* ScreenReport.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ScreenReport.entitlements; sourceTree = "<group>"; };
+		949A3C06B9016324FFF15663 /* ScreenAction.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScreenAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		96BDF61AB6FB8DCD1ED8F17A /* Coach.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Coach.swift; sourceTree = "<group>"; };
+		9C25D716E2E0C066ADB2046A /* AgendaServices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AgendaServices.swift; sourceTree = "<group>"; };
+		A13F9655C0144AF8D2281DAF /* PlanningLane.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanningLane.swift; sourceTree = "<group>"; };
+		ABEA23098163DD328E951F31 /* JournalFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = JournalFlowTests.swift; sourceTree = "<group>"; };
+		B1D6C8E509A430939BA2560B /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B54FBC8EF2556B9EC894EEC3 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B658F619509306720C504A3B /* PlanHub.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanHub.swift; sourceTree = "<group>"; };
+		B75CD15B4C2F4D3B73418FF1 /* LifeOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LifeOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CBA7C70CF72518D976FE82C0 /* FoodScanTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoodScanTests.swift; sourceTree = "<group>"; };
+		D2425AA21446EA1825BB529E /* Activity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Activity.swift; sourceTree = "<group>"; };
+		D79B8B9AE513250EBC677708 /* ScreenAction.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenAction.swift; sourceTree = "<group>"; };
+		D7FB7AC318EC591FC0BC595B /* FoodSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoodSheet.swift; sourceTree = "<group>"; };
+		D86237500E6D50372B48E3FF /* ScreenTimeStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenTimeStore.swift; sourceTree = "<group>"; };
+		D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TodaySnapshot.swift; sourceTree = "<group>"; };
+		DBEB4244C00AC68784FF86DC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		EB036E3E9CD9670DCFAA1099 /* LifeOSPersonalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LifeOSPersonalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EB90ED3381BD6F24689BAD6A /* LifeOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LifeOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F19CE81A6EBC29E415375107 /* RestaurantOrder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestaurantOrder.swift; sourceTree = "<group>"; };
+		F1A32E5FCF4FF2D91CE49B89 /* TodaySurface.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TodaySurface.swift; sourceTree = "<group>"; };
+		F3AE06D12A02832E489138BA /* MobileNetV2Int8LUT.mlmodel */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.mlmodel; path = MobileNetV2Int8LUT.mlmodel; sourceTree = "<group>"; };
+		FF02F35C2915614809173E82 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0324D1CB71815FDB9935A4B0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				60E08647E2DECBC4F92D51FD /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		151348364C86EDEEF99780AF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0E315FE7BFAF7F654BD31C76 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2BE0BA21FE614B6F45F43482 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				388FFEF3E81439BEE22F8C67 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		465BE65E08ABEE10B35DDA26 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C89149FCDAE8935F35A1C8CF /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		655A373D7E129B0A979F0DB1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DF120117D633044C72B474F7 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A6CD57851BC42E9B5790E1D1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				84F6D0BC268A89163361FBC8 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC8B021A8159E35DAEC4350E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2C3DDBD90349910ACC0DA601 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB0810187BEF9F9E2F253C45 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				17B0307B221CB25E8C5F003A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E4798CBB236272441417C81B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7020ECA9A6D1B5FB407954E3 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E74387EB4F9FF9F43B23F699 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7BE718D6C189687009B60150 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0BF77B4A9C79F6CF312DD89A /* LifeOSTests */ = {
+			isa = PBXGroup;
+			children = (
+				CBA7C70CF72518D976FE82C0 /* FoodScanTests.swift */,
+				6FAEA32D05CA2A4D0BD4E0F0 /* Banana.jpg */,
+				18909F6CF7231616244A2C3C /* ScreenPolicyTests.swift */,
+			);
+			name = LifeOSTests;
+			path = LifeOSTests;
+			sourceTree = "<group>";
+		};
+		116D35920B54A4DDCF92E730 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B75CD15B4C2F4D3B73418FF1 /* LifeOS.app */,
+				8DF6187EBC01BA3F43B104AF /* LifeOSUITests.xctest */,
+				EB90ED3381BD6F24689BAD6A /* LifeOSTests.xctest */,
+				0CB8052B901BFEC3F2FE8314 /* ScreenMonitor.appex */,
+				00DD4DC04E92C9F2C517DA16 /* ScreenShield.appex */,
+				949A3C06B9016324FFF15663 /* ScreenAction.appex */,
+				4D2B6AC16996D4C226580E17 /* ScreenReport.appex */,
+				32EE30816F8F6FBCE6506ABF /* LifeOS Personal.app */,
+				EB036E3E9CD9670DCFAA1099 /* LifeOSPersonalUITests.xctest */,
+				3FABCF6877D01C0573567CBB /* TodayWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		15EE4CCE1319AEF9DF6DFA89 /* TodayWidget */ = {
+			isa = PBXGroup;
+			children = (
+				D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */,
+				5DEB527E91D06388B9D49084 /* TodayWidget.swift */,
+				620899B19D8695C05F4D86FA /* Info.plist */,
+				0F9357F59983ED4A6042985C /* Today.entitlements */,
+			);
+			name = TodayWidget;
+			path = TodayWidget;
+			sourceTree = "<group>";
+		};
+		3177C4FD5B67FF1D33C977CD /* ScreenAction */ = {
+			isa = PBXGroup;
+			children = (
+				D79B8B9AE513250EBC677708 /* ScreenAction.swift */,
+				037EA2B218AFFF5E48B3F570 /* Info.plist */,
+				42DFADD34855BEA046A9D485 /* ScreenAction.entitlements */,
+			);
+			name = ScreenAction;
+			path = ScreenAction;
+			sourceTree = "<group>";
+		};
+		3735AEB519B6AEA634CD6316 /* LifeOSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				ABEA23098163DD328E951F31 /* JournalFlowTests.swift */,
+			);
+			name = LifeOSUITests;
+			path = LifeOSUITests;
+			sourceTree = "<group>";
+		};
+		402C18DE3E38E7E52BD593D0 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				DBEB4244C00AC68784FF86DC /* Foundation.framework */,
+				7B78ED9D57BE013942D3358D /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		77BBE3E922EC5982A09A670F /* ScreenMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				3FE529F0E4E6ACBDD13636F9 /* ScreenMonitor.swift */,
+				316827DB4C5B464BE240CBFC /* Info.plist */,
+				8A7549220E9D183F6CB3D213 /* ScreenMonitor.entitlements */,
+			);
+			name = ScreenMonitor;
+			path = ScreenMonitor;
+			sourceTree = "<group>";
+		};
+		8605DF824B34F0DDCB3A3694 /* ScreenShield */ = {
+			isa = PBXGroup;
+			children = (
+				0C35B225634104869D120559 /* ScreenShield.swift */,
+				07770662924F22F5C1287B05 /* Info.plist */,
+				3B594EFA8F0E00D76D5B1CD5 /* ScreenShield.entitlements */,
+			);
+			name = ScreenShield;
+			path = ScreenShield;
+			sourceTree = "<group>";
+		};
+		88304FC4BF65884DDB1E786A /* LifeOS workspace */ = {
+			isa = PBXGroup;
+			children = (
+				A13F9655C0144AF8D2281DAF /* PlanningLane.swift */,
+				34CA513A368948BE6A4CDD5B /* WorkspaceTaskFile.swift */,
+			);
+			name = "LifeOS workspace";
+			path = ../Sources/LifeOS;
+			sourceTree = "<group>";
+		};
+		99E5D87DD6F18218B5D6E208 /* LifeOS */ = {
+			isa = PBXGroup;
+			children = (
+				D2425AA21446EA1825BB529E /* Activity.swift */,
+				B54FBC8EF2556B9EC894EEC3 /* Assets.xcassets */,
+				532E054418E3129C22D5EE8D /* Design.swift */,
+				D7FB7AC318EC591FC0BC595B /* FoodSheet.swift */,
+				5263377EB0A58944188024B0 /* Foods.json */,
+				D3A543A0214D6A01EDF27210 /* DunkinMenu.json */,
+				7B3900D94A37E4993F14A792 /* Journal.swift */,
+				7E9D434DAA938E5D6EBCDA4E /* Progress.swift */,
+				8D623CFE7F4239F646AC7A7E /* LifeOS.entitlements */,
+				14AA1AAD74E9517D793AF3A8 /* LifeOSApp.swift */,
+				0D1D4EC2FE6357C4F1B52377 /* Scanning.swift */,
+				F3AE06D12A02832E489138BA /* MobileNetV2Int8LUT.mlmodel */,
+				6367B31E646B7E4BFB54A558 /* MobileNet-License.txt */,
+				5F8F3FEF4B1D12763BA0F8AB /* LifeHome.swift */,
+				5E47FA38CE50D874A989B542 /* TaskBoard.swift */,
+				D86237500E6D50372B48E3FF /* ScreenTimeStore.swift */,
+				5481213CB6879C78BB4867EF /* ScreenTimePage.swift */,
+				16E4D737BD539DFFCEC42AF4 /* LifeOSPersonal.entitlements */,
+				2B8A2267B9FD61814BEA10EF /* Training.swift */,
+				54B0718C8C95B6A6FD165704 /* HealthTrends.swift */,
+				96BDF61AB6FB8DCD1ED8F17A /* Coach.swift */,
+				9C25D716E2E0C066ADB2046A /* AgendaServices.swift */,
+				B658F619509306720C504A3B /* PlanHub.swift */,
+				48A3002E761958330ACD2BF9 /* FitnessHub.swift */,
+				31F4C632981A3B6991D5DD9D /* Pantry.swift */,
+				3D647E5937B3D108EAC69802 /* DayComponents.swift */,
+				F19CE81A6EBC29E415375107 /* RestaurantOrder.swift */,
+				6819287D1E55C14E398875A8 /* Performance.swift */,
+				8A50849C7E17F934D4F75613 /* Endurance.swift */,
+				85259EC7C41CAE7ED5EEB648 /* MobileSettings.swift */,
+				F1A32E5FCF4FF2D91CE49B89 /* TodaySurface.swift */,
+				FF02F35C2915614809173E82 /* Info.plist */,
+			);
+			name = LifeOS;
+			path = LifeOS;
+			sourceTree = "<group>";
+		};
+		AEBFE75BC56C10D3F55AEEE4 /* ScreenReport */ = {
+			isa = PBXGroup;
+			children = (
+				1EFF2A379ECFCE8EAAA7E8F1 /* ScreenReport.swift */,
+				B1D6C8E509A430939BA2560B /* Info.plist */,
+				936A2069961C894FD640BE3D /* ScreenReport.entitlements */,
+			);
+			name = ScreenReport;
+			path = ScreenReport;
+			sourceTree = "<group>";
+		};
+		B1FAC576CAFC605FC7893AA0 /* LifeOSPersonalUITests */ = {
+			isa = PBXGroup;
+			children = (
+				384407DF53A1E69047D5FB89 /* PersonalBreakTests.swift */,
+			);
+			name = LifeOSPersonalUITests;
+			path = LifeOSPersonalUITests;
+			sourceTree = "<group>";
+		};
+		BDF97E19B504F41D3199D3E2 /* ScreenTime */ = {
+			isa = PBXGroup;
+			children = (
+				2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */,
+			);
+			name = ScreenTime;
+			path = ScreenTime;
+			sourceTree = "<group>";
+		};
+		D0979382FF54C60596C9DD34 = {
+			isa = PBXGroup;
+			children = (
+				116D35920B54A4DDCF92E730 /* Products */,
+				FD2C0C1B722517ADA20B6288 /* Frameworks */,
+				99E5D87DD6F18218B5D6E208 /* LifeOS */,
+				3735AEB519B6AEA634CD6316 /* LifeOSUITests */,
+				0BF77B4A9C79F6CF312DD89A /* LifeOSTests */,
+				88304FC4BF65884DDB1E786A /* LifeOS workspace */,
+				BDF97E19B504F41D3199D3E2 /* ScreenTime */,
+				77BBE3E922EC5982A09A670F /* ScreenMonitor */,
+				8605DF824B34F0DDCB3A3694 /* ScreenShield */,
+				3177C4FD5B67FF1D33C977CD /* ScreenAction */,
+				AEBFE75BC56C10D3F55AEEE4 /* ScreenReport */,
+				B1FAC576CAFC605FC7893AA0 /* LifeOSPersonalUITests */,
+				33F00069F51C17D8BB1EA02E /* TaskReminderBridge.swift */,
+				15EE4CCE1319AEF9DF6DFA89 /* TodayWidget */,
+			);
+			sourceTree = "<group>";
+		};
+		FD2C0C1B722517ADA20B6288 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				402C18DE3E38E7E52BD593D0 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		19D4F618C7BA53CE50857056 /* ScreenAction */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6B0228AF331EF2639F40CB1 /* Build configuration list for PBXNativeTarget "ScreenAction" */;
+			buildPhases = (
+				42FAC92C7ABAD2D740C51B63 /* Sources */,
+				0324D1CB71815FDB9935A4B0 /* Frameworks */,
+				B1247B37E6E9F28F928745DF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScreenAction;
+			productName = ScreenAction;
+			productReference = 949A3C06B9016324FFF15663 /* ScreenAction.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		20246D260379B1AE9C41C756 /* TodayWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8702941D1ACA2D4DE595D078 /* Build configuration list for PBXNativeTarget "TodayWidget" */;
+			buildPhases = (
+				0E1ED08A896EE1615A1CBDD3 /* Sources */,
+				2BE0BA21FE614B6F45F43482 /* Frameworks */,
+				EAB383BB9843AA792E2D3E74 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TodayWidget;
+			productName = TodayWidget;
+			productReference = 3FABCF6877D01C0573567CBB /* TodayWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		21FB1F0477C92C88BE2F0136 /* LifeOS Personal */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A686DC56A5E29959ED55623 /* Build configuration list for PBXNativeTarget "LifeOS Personal" */;
+			buildPhases = (
+				513454B0ABEA0AB2267E19E8 /* Sources */,
+				655A373D7E129B0A979F0DB1 /* Frameworks */,
+				E3272AE1109A9A419A843B0B /* Resources */,
+				2BA84B88DB3F891D8F580350 /* Embed Today Widget */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2DDDDAE55146D7765D3C50DC /* PBXTargetDependency */,
+			);
+			name = "LifeOS Personal";
+			productName = "LifeOS Personal";
+			productReference = 32EE30816F8F6FBCE6506ABF /* LifeOS Personal.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2C7283735C1A58321ECE9E12 /* LifeOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7BEFC452B9D5C86D6132E581 /* Build configuration list for PBXNativeTarget "LifeOSTests" */;
+			buildPhases = (
+				DDEF46B565663B355F88904A /* Sources */,
+				CC8B021A8159E35DAEC4350E /* Frameworks */,
+				DF3EE78B149C0257C93BC130 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1AF323326FD04226329BB02C /* PBXTargetDependency */,
+			);
+			name = LifeOSTests;
+			productName = LifeOSTests;
+			productReference = EB90ED3381BD6F24689BAD6A /* LifeOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		2EAA62144B289EF000DA73C6 /* ScreenShield */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F203660E184F99315F6E2F19 /* Build configuration list for PBXNativeTarget "ScreenShield" */;
+			buildPhases = (
+				8FF373D75F9D30A990A0BA4A /* Sources */,
+				151348364C86EDEEF99780AF /* Frameworks */,
+				1CA72272E0ADF5D5CDAAEBC5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScreenShield;
+			productName = ScreenShield;
+			productReference = 00DD4DC04E92C9F2C517DA16 /* ScreenShield.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		4CEB86841DBB2157F899D54B /* LifeOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4458F38B07F67D575E19EF5 /* Build configuration list for PBXNativeTarget "LifeOS" */;
+			buildPhases = (
+				1B7075689A593E3DF4CEA4A1 /* Sources */,
+				E74387EB4F9FF9F43B23F699 /* Frameworks */,
+				BF53BA58323F8E1AE05FF2F6 /* Resources */,
+				3D5908A43D54249786C544A7 /* Embed Screen Time Extensions */,
+				37D985502EC98495CFFB4D1C /* Embed Screen Time Report */,
+				778096FD903D2485C0F79965 /* Embed Today Widget */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A7B45F0D94CD50708813ADD4 /* PBXTargetDependency */,
+				BA412547532AF304FCA1F0E6 /* PBXTargetDependency */,
+				738E65BDB660649631968350 /* PBXTargetDependency */,
+				DDF858D3ADF1A00D12F1D20C /* PBXTargetDependency */,
+				B3DACC82357A3AA634010646 /* PBXTargetDependency */,
+			);
+			name = LifeOS;
+			productName = LifeOS;
+			productReference = B75CD15B4C2F4D3B73418FF1 /* LifeOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7B6D3B9C228F94819471F927 /* ScreenReport */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3FCC25CD52C365B693A1BBCA /* Build configuration list for PBXNativeTarget "ScreenReport" */;
+			buildPhases = (
+				0EC8386E382B5363F967E2EB /* Sources */,
+				465BE65E08ABEE10B35DDA26 /* Frameworks */,
+				EE355DA26B62B4B2598E8939 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScreenReport;
+			productName = ScreenReport;
+			productReference = 4D2B6AC16996D4C226580E17 /* ScreenReport.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		BA1639A29402A1C25F6B6C3E /* LifeOSPersonalUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1DE2A12250E088C698A664DA /* Build configuration list for PBXNativeTarget "LifeOSPersonalUITests" */;
+			buildPhases = (
+				58B1A7B28A966627F611B4F6 /* Sources */,
+				E4798CBB236272441417C81B /* Frameworks */,
+				7E95849F227D9CF1BF8BFD57 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7326D457358C06609DD6A2C5 /* PBXTargetDependency */,
+			);
+			name = LifeOSPersonalUITests;
+			productName = LifeOSPersonalUITests;
+			productReference = EB036E3E9CD9670DCFAA1099 /* LifeOSPersonalUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		CD8B6B18B2A8A84183CBC45D /* ScreenMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 755B678DE10D09D8AD608097 /* Build configuration list for PBXNativeTarget "ScreenMonitor" */;
+			buildPhases = (
+				06EAB220A474CF1C2F629177 /* Sources */,
+				DB0810187BEF9F9E2F253C45 /* Frameworks */,
+				5EB708FB9005C5091B7598EB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScreenMonitor;
+			productName = ScreenMonitor;
+			productReference = 0CB8052B901BFEC3F2FE8314 /* ScreenMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E368CB5696C67242CF01562B /* LifeOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61FBEEAD1FD3DE5D6421A2A2 /* Build configuration list for PBXNativeTarget "LifeOSUITests" */;
+			buildPhases = (
+				CFB40FD148DC7A0887015FB1 /* Sources */,
+				A6CD57851BC42E9B5790E1D1 /* Frameworks */,
+				994108F48A62989EFEBD77D0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				34477A2E73AB4049B5C04BFC /* PBXTargetDependency */,
+			);
+			name = LifeOSUITests;
+			productName = LifeOSUITests;
+			productReference = 8DF6187EBC01BA3F43B104AF /* LifeOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3DF7261CBE5159E5667B5D1F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4CEB86841DBB2157F899D54B = {
+						SystemCapabilities = {
+							com.apple.HealthKit = {
+								enabled = 1;
+							};
+						};
+					};
+				};
+			};
+			buildConfigurationList = 0F1AA4A61B2432DF71FC34A5 /* Build configuration list for PBXProject "LifeOS" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D0979382FF54C60596C9DD34;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 116D35920B54A4DDCF92E730 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4CEB86841DBB2157F899D54B /* LifeOS */,
+				E368CB5696C67242CF01562B /* LifeOSUITests */,
+				2C7283735C1A58321ECE9E12 /* LifeOSTests */,
+				CD8B6B18B2A8A84183CBC45D /* ScreenMonitor */,
+				2EAA62144B289EF000DA73C6 /* ScreenShield */,
+				19D4F618C7BA53CE50857056 /* ScreenAction */,
+				7B6D3B9C228F94819471F927 /* ScreenReport */,
+				21FB1F0477C92C88BE2F0136 /* LifeOS Personal */,
+				BA1639A29402A1C25F6B6C3E /* LifeOSPersonalUITests */,
+				20246D260379B1AE9C41C756 /* TodayWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1CA72272E0ADF5D5CDAAEBC5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5EB708FB9005C5091B7598EB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E95849F227D9CF1BF8BFD57 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		994108F48A62989EFEBD77D0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1247B37E6E9F28F928745DF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BF53BA58323F8E1AE05FF2F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D7EEAFFC1F6E597079E89086 /* Assets.xcassets in Resources */,
+				D30C4E4DD11459FD65CE07C4 /* Foods.json in Resources */,
+				D3A543A0214D6A01EDF27211 /* DunkinMenu.json in Resources */,
+				1018E8881B9D22DF04E305CB /* MobileNet-License.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF3EE78B149C0257C93BC130 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D74DB804285A86D433A4C029 /* Banana.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E3272AE1109A9A419A843B0B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E3FFED7373F610922C39D75 /* Assets.xcassets in Resources */,
+				4A9995EE5CDB03D3E8008099 /* Foods.json in Resources */,
+				D3A543A0214D6A01EDF27212 /* DunkinMenu.json in Resources */,
+				BD53C1EB57D504001CD1436E /* MobileNet-License.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EAB383BB9843AA792E2D3E74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE355DA26B62B4B2598E8939 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		06EAB220A474CF1C2F629177 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8A6856F9147B112C65F7A30D /* ScreenMonitor.swift in Sources */,
+				FE66F9E8EAA8F86D1AB81986 /* ScreenPolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E1ED08A896EE1615A1CBDD3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DE051CFDDD36F4B7FFB12BB9 /* TodaySnapshot.swift in Sources */,
+				075A216D7C4538D23157462F /* TodayWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0EC8386E382B5363F967E2EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				44A7360AFA24439E4EBFC1F9 /* ScreenReport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1B7075689A593E3DF4CEA4A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6EE508634E120A91454E8296 /* Activity.swift in Sources */,
+				FA91ABE958570CB1E6BA3679 /* Design.swift in Sources */,
+				94B21D2E614E4E171B870019 /* FoodSheet.swift in Sources */,
+				BBD55172DC0D34133C626796 /* Journal.swift in Sources */,
+				74FC1CDCDBEE71438AA72103 /* Progress.swift in Sources */,
+				8A7709089B6B533CD2A955E3 /* LifeOSApp.swift in Sources */,
+				8E7B9DABAA0A0A6C19012213 /* Scanning.swift in Sources */,
+				DD25981FA29992F8AB8E8F08 /* MobileNetV2Int8LUT.mlmodel in Sources */,
+				A6C03BA0CD52A964F0AD1852 /* LifeHome.swift in Sources */,
+				324B19427AD55D5CEF973D82 /* TaskBoard.swift in Sources */,
+				E8CBD10A7E4E0B31DBEB6E5F /* PlanningLane.swift in Sources */,
+				8FEDF2BEBBBD8F3744D3FA7B /* WorkspaceTaskFile.swift in Sources */,
+				6118B8F2E95B65AD90B70D1C /* ScreenTimeStore.swift in Sources */,
+				3A1897A0E3C6638D171BC505 /* ScreenTimePage.swift in Sources */,
+				A9A555633DBB37210F59988C /* ScreenPolicy.swift in Sources */,
+				C4AB7F6FC04474337F144E52 /* Training.swift in Sources */,
+				35A9BACB2A71E960BBBEA006 /* HealthTrends.swift in Sources */,
+				6ACEBA1EA4795D6540321BEE /* Coach.swift in Sources */,
+				38F7233DD2A39BC804DC0B90 /* AgendaServices.swift in Sources */,
+				CE7DD96A59FDFF43995039A5 /* PlanHub.swift in Sources */,
+				06A4C4B7801C3E91BEE1D942 /* FitnessHub.swift in Sources */,
+				CCB8C5445B3AE24AE2C0B93D /* Pantry.swift in Sources */,
+				3B7EA62E9D52D7B71DB6862C /* DayComponents.swift in Sources */,
+				03320E3BF02B35CB602ADE61 /* RestaurantOrder.swift in Sources */,
+				A07F40DE51CF0AAA9BA76DF1 /* Performance.swift in Sources */,
+				FDEF9276D4EF5A1C4A17964B /* Endurance.swift in Sources */,
+				A6633C7332E58288B5B581AA /* MobileSettings.swift in Sources */,
+				96D49C196DCFD0895F5D35A6 /* TodaySurface.swift in Sources */,
+				B893DA9C49B9BE78EF3C2E11 /* TodaySnapshot.swift in Sources */,
+				852526461E0FCD4B22624496 /* TaskReminderBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42FAC92C7ABAD2D740C51B63 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A71319BA5BCF9A86249A0F6 /* ScreenAction.swift in Sources */,
+				F0BD71F597D8E558E8E419F6 /* ScreenPolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		513454B0ABEA0AB2267E19E8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6C7A23703E5CCB0E64ADB224 /* Activity.swift in Sources */,
+				CEFF4F3D5ECE891306465203 /* Design.swift in Sources */,
+				606C8BD60345E4FBD21B3C94 /* FoodSheet.swift in Sources */,
+				ADFF1D84C270C021AFD4E3DF /* Journal.swift in Sources */,
+				D159C87AA75A49778ACE4A11 /* Progress.swift in Sources */,
+				EA365B1FB2EDCED463E335A7 /* LifeOSApp.swift in Sources */,
+				BCDA1AA570F92384B8EF9E1E /* Scanning.swift in Sources */,
+				6BEB4C006FB85E534E2D7D22 /* MobileNetV2Int8LUT.mlmodel in Sources */,
+				ABA15A73495FFE42D20482C9 /* LifeHome.swift in Sources */,
+				04D711A538CDB83A0624288D /* TaskBoard.swift in Sources */,
+				F6D8EA37C3E2A6D09AF24B63 /* PlanningLane.swift in Sources */,
+				7362940729458113D2C1BA66 /* WorkspaceTaskFile.swift in Sources */,
+				724DFFC7462C2860009E98B6 /* ScreenTimePage.swift in Sources */,
+				6D3DDE06EED7168683A202BD /* Training.swift in Sources */,
+				B5B666E629179BA361F392D7 /* HealthTrends.swift in Sources */,
+				9965C4C084463CD7CB523103 /* Coach.swift in Sources */,
+				93989E3F902FDD3E8D2EE0C9 /* AgendaServices.swift in Sources */,
+				7E592C0CBB8A7ABDD35F91D3 /* PlanHub.swift in Sources */,
+				7A12E31557074D44A3CA3B78 /* FitnessHub.swift in Sources */,
+				7E7022A9F41A79955FC4A5B3 /* Pantry.swift in Sources */,
+				A42CFB3DA792CAB643AA7165 /* DayComponents.swift in Sources */,
+				67E59C895A68D9D2571DE818 /* RestaurantOrder.swift in Sources */,
+				92C8BDD6D5B45B0277E39A90 /* Performance.swift in Sources */,
+				5085B80B9EFFFF7CF74EC8E9 /* Endurance.swift in Sources */,
+				11DECE588BCCD4A7E60B40FA /* MobileSettings.swift in Sources */,
+				AE9C5A44F81187FBF9DFE62F /* TodaySurface.swift in Sources */,
+				1DBA3385A702B60D5F5CAECC /* TodaySnapshot.swift in Sources */,
+				4ED829DC9B8148CF22DE8A16 /* TaskReminderBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		58B1A7B28A966627F611B4F6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				379BAEA8BEBA25AAACF3FBAC /* PersonalBreakTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8FF373D75F9D30A990A0BA4A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2B25756FB088BEE8576DA4A /* ScreenShield.swift in Sources */,
+				27143A9782EE0E16E050B8AA /* ScreenPolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CFB40FD148DC7A0887015FB1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B31D9724035F4290267639C4 /* JournalFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DDEF46B565663B355F88904A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				74D95F3DEFC9796A4B17A215 /* FoodScanTests.swift in Sources */,
+				877D5F230ED0910BF32EB2EB /* ScreenPolicyTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1AF323326FD04226329BB02C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = LifeOS;
+			target = 4CEB86841DBB2157F899D54B /* LifeOS */;
+			targetProxy = 0E7A959E17DCA985710053C5 /* PBXContainerItemProxy */;
+		};
+		2DDDDAE55146D7765D3C50DC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TodayWidget;
+			target = 20246D260379B1AE9C41C756 /* TodayWidget */;
+			targetProxy = AE6C2B0A9A1B428F2D220A1D /* PBXContainerItemProxy */;
+		};
+		34477A2E73AB4049B5C04BFC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = LifeOS;
+			target = 4CEB86841DBB2157F899D54B /* LifeOS */;
+			targetProxy = 88B73F022A5F1558E1F4F530 /* PBXContainerItemProxy */;
+		};
+		7326D457358C06609DD6A2C5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "LifeOS Personal";
+			target = 21FB1F0477C92C88BE2F0136 /* LifeOS Personal */;
+			targetProxy = 67354749721F72557996B434 /* PBXContainerItemProxy */;
+		};
+		738E65BDB660649631968350 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ScreenAction;
+			target = 19D4F618C7BA53CE50857056 /* ScreenAction */;
+			targetProxy = CD09E7B46C0A4607CE19E9F7 /* PBXContainerItemProxy */;
+		};
+		A7B45F0D94CD50708813ADD4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ScreenMonitor;
+			target = CD8B6B18B2A8A84183CBC45D /* ScreenMonitor */;
+			targetProxy = 1D1197868B9EFC4A3046498A /* PBXContainerItemProxy */;
+		};
+		B3DACC82357A3AA634010646 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TodayWidget;
+			target = 20246D260379B1AE9C41C756 /* TodayWidget */;
+			targetProxy = A4ED59047C1D05FAD7E6E192 /* PBXContainerItemProxy */;
+		};
+		BA412547532AF304FCA1F0E6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ScreenShield;
+			target = 2EAA62144B289EF000DA73C6 /* ScreenShield */;
+			targetProxy = 76F1E3300A83EB6BDF7A3A24 /* PBXContainerItemProxy */;
+		};
+		DDF858D3ADF1A00D12F1D20C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ScreenReport;
+			target = 7B6D3B9C228F94819471F927 /* ScreenReport */;
+			targetProxy = 31430A99CFFEBEE3DEAAB180 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		249348EF85BE928CDEF82A74 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenReport/ScreenReport.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenReport/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenReport;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenreport;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		256681430F833D8AAA0FE8D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TodayWidget/Today.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TodayWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.today;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		28BB74FC307CE296BC9485B2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenShield/ScreenShield.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenShield/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenShield;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenshield;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		2A6A6932A5F2F38E76770457 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savoruitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LifeOS;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2F0F147E8D7EB08D1756A7E5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenAction/ScreenAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenAction;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenaction;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		318DF8A175E09670FDAF251F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = LifeOS/LifeOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LifeOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LifeOS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Find free time and publish sessions you confirm in LifeOS.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a package barcode or photograph a nutrition label to log food by weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your recovery, training, sleep, heart, breathing, body composition and nutrition trends using measurements you choose to share.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Sync LifeOS tasks between your iPhone and Mac through a dedicated iCloud Reminders list.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		32B17CD96055643B228DB7C4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LifeOS.app/LifeOS";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		62A3B51D5FC02F5FFEC06002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = H7U6AY9V72;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6EF98DC330D2C471F52293D0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenReport/ScreenReport.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenReport/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenReport;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenreport;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7FD828CA90E60649012F8736 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TodayWidget/Today.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TodayWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.today;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		96AA3F9C359A7704C584F868 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = H7U6AY9V72;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B51793B61BA11E4B0D1023FC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.personaluitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "LifeOS Personal";
+			};
+			name = Debug;
+		};
+		C09886F4A9BD526D477EC957 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = LifeOS/LifeOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LifeOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LifeOS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Find free time and publish sessions you confirm in LifeOS.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a package barcode or photograph a nutrition label to log food by weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your recovery, training, sleep, heart, breathing, body composition and nutrition trends using measurements you choose to share.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Sync LifeOS tasks between your iPhone and Mac through a dedicated iCloud Reminders list.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C1529A1D14E11E991E2A29BC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenMonitor/ScreenMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenMonitor;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenmonitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C35077AB1642715FD711BF4A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.personaluitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "LifeOS Personal";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CA406C15F98248263EA57EC8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenMonitor/ScreenMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenMonitor;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenmonitor;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D1F7562BE3E790144FC92998 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = LifeOS/LifeOSPersonal.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LifeOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LifeOS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Find free time and publish sessions you confirm in LifeOS.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a package barcode or photograph a nutrition label to log food by weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your recovery, training, sleep, heart, breathing, body composition and nutrition trends using measurements you choose to share.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Sync LifeOS tasks between your iPhone and Mac through a dedicated iCloud Reminders list.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PERSONAL_TEST_BUILD";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D46BE51CF7E47F98FC1D0E1E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = LifeOS/LifeOSPersonal.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LifeOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LifeOS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Find free time and publish sessions you confirm in LifeOS.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a package barcode or photograph a nutrition label to log food by weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your recovery, training, sleep, heart, breathing, body composition and nutrition trends using measurements you choose to share.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Sync LifeOS tasks between your iPhone and Mac through a dedicated iCloud Reminders list.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PERSONAL_TEST_BUILD";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E87A81CB03C8B2142DDF7895 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LifeOS.app/LifeOS";
+			};
+			name = Debug;
+		};
+		EB2F844A1464873B3B44C662 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenShield/ScreenShield.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenShield/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenShield;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenshield;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FAFA79844334D551F6178D1D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ScreenAction/ScreenAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScreenAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScreenAction;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savor.screenaction;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FB93E2C9914D745EF1CDD3C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifeos.savoruitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LifeOS;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0F1AA4A61B2432DF71FC34A5 /* Build configuration list for PBXProject "LifeOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				62A3B51D5FC02F5FFEC06002 /* Debug */,
+				96AA3F9C359A7704C584F868 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1DE2A12250E088C698A664DA /* Build configuration list for PBXNativeTarget "LifeOSPersonalUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C35077AB1642715FD711BF4A /* Release */,
+				B51793B61BA11E4B0D1023FC /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3FCC25CD52C365B693A1BBCA /* Build configuration list for PBXNativeTarget "ScreenReport" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				249348EF85BE928CDEF82A74 /* Release */,
+				6EF98DC330D2C471F52293D0 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		61FBEEAD1FD3DE5D6421A2A2 /* Build configuration list for PBXNativeTarget "LifeOSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A6A6932A5F2F38E76770457 /* Release */,
+				FB93E2C9914D745EF1CDD3C2 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		755B678DE10D09D8AD608097 /* Build configuration list for PBXNativeTarget "ScreenMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA406C15F98248263EA57EC8 /* Release */,
+				C1529A1D14E11E991E2A29BC /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A686DC56A5E29959ED55623 /* Build configuration list for PBXNativeTarget "LifeOS Personal" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D1F7562BE3E790144FC92998 /* Release */,
+				D46BE51CF7E47F98FC1D0E1E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7BEFC452B9D5C86D6132E581 /* Build configuration list for PBXNativeTarget "LifeOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32B17CD96055643B228DB7C4 /* Release */,
+				E87A81CB03C8B2142DDF7895 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8702941D1ACA2D4DE595D078 /* Build configuration list for PBXNativeTarget "TodayWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				256681430F833D8AAA0FE8D6 /* Release */,
+				7FD828CA90E60649012F8736 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D4458F38B07F67D575E19EF5 /* Build configuration list for PBXNativeTarget "LifeOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				318DF8A175E09670FDAF251F /* Release */,
+				C09886F4A9BD526D477EC957 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F203660E184F99315F6E2F19 /* Build configuration list for PBXNativeTarget "ScreenShield" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB2F844A1464873B3B44C662 /* Release */,
+				28BB74FC307CE296BC9485B2 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F6B0228AF331EF2639F40CB1 /* Build configuration list for PBXNativeTarget "ScreenAction" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAFA79844334D551F6178D1D /* Release */,
+				2F0F147E8D7EB08D1756A7E5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3DF7261CBE5159E5667B5D1F /* Project object */;
+}

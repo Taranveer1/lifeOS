@@ -45,6 +45,7 @@ struct Item: Identifiable, Codable, Equatable {
     var allDay = false
     var timeZone: String?
     var completed = false
+    var completedAt: Date?
     var priority = 0
     var estimatedMinutes: Int?
     var referenceURLs: [URL]?
@@ -63,6 +64,7 @@ struct Item: Identifiable, Codable, Equatable {
     var inboxOverride: Bool?
     var reviewedDay: String?
     var plannedDay: String?
+    var boardPlacement: BoardPlacement?
     var groupType: String?
     var meetingURL: URL?
     var collectionID: UUID?

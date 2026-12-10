@@ -53,6 +53,7 @@ struct ConnectionsView: View {
     }
 
     @ViewBuilder private var appleSettings: some View {
+        if !planner.demo, let root = planner.workspace?.url { MacTaskSyncSetting(bridge:planner.taskMirror,root:root).plannerCard() }
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Show tasks and habits in Apple Calendar", isOn: Binding(
                 get: { planner.calendarPlanSyncEnabled },
@@ -277,5 +278,23 @@ extension Planner {
             try workspace.importArchive(from: url)
             refresh()
         } catch { message = error.localizedDescription }
+    }
+}
+
+private struct MacTaskSyncSetting: View {
+    @ObservedObject var bridge: TaskReminderBridge
+    let root: URL
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text("iPhone task sync").font(.headline)
+            Text("Use the LifeOS Tasks list in iCloud Reminders on both devices.")
+            Text(bridge.status).font(.caption)
+            HStack {
+                Button(bridge.enabled ? "Sync now" : "Connect Reminders") {
+                    Task { if !bridge.enabled { await bridge.enable() }; await bridge.sync(roots:[root]) }
+                }
+                if bridge.enabled { Button("Pause sync") { bridge.pause() } }
+            }
+        }
     }
 }

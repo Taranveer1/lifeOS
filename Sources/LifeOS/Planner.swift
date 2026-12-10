@@ -23,6 +23,7 @@ struct Editor: Identifiable {
     @Published var rail: Rail = .queue
     enum Rail { case queue, assistant, inbox, details }
     let chat = PlannerChat()
+    lazy var taskMirror = TaskReminderBridge(defaults: defaults)
     lazy var focus = FocusTimer(defaults: defaults)
     @Published private(set) var topBarTaskID: UUID?
 
@@ -163,7 +164,13 @@ struct Editor: Identifiable {
         for name in [Notification.Name.EKEventStoreChanged, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] _ in self?.refresh() }.store(in: &observers)
         }
-        Timer.publish(every: 15, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.reloadDisk() }.store(in: &observers)
+        Timer.publish(every: 15, on: .main, in: .common).autoconnect().sink { [weak self] _ in
+            Task {
+                guard let self else { return }
+                if !self.demo, let url = self.workspace?.url { await self.taskMirror.sync(roots:[url]) }
+                self.reloadDisk()
+            }
+        }.store(in: &observers)
         if !demo {
             Timer.publish(every: 300, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.syncConnections() }.store(in: &observers)
         }

@@ -13,7 +13,7 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCameraUsageDescription</key><string>Scan the barcode on a grocery package to add it to your LifeOS pantry.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Show selected calendars, save event changes, and sync your planned tasks and repeating habits to Calendar.</string>
-<key>NSRemindersFullAccessUsageDescription</key><string>Show tasks from your selected reminder lists and sync new tasks, edits, and completions with Reminders.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Connect your reminders and sync LifeOS tasks with your iPhone through an iCloud list.</string>
 <key>NSAppleEventsUsageDescription</key><string>Connect the Apple Notes folders you select to LifeOS.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>LifeOS Item</string><key>CFBundleURLSchemes</key><array><string>lifeos</string></array></dict></array>
 </dict></plist>
