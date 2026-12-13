@@ -133,7 +133,7 @@ struct ClaudeSettings: View {
                 SecureField("Paste your Anthropic API key", text: $key).textFieldStyle(.roundedBorder)
                     .onSubmit { if !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { connect() } }
                 HStack {
-                    Button("Connect Claude", action: connect).buttonStyle(.borderedProminent).disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Connect Claude", action: connect).buttonStyle(PlannerActionStyle(primary: true)).disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if replacing { Button("Cancel") { key = ""; replacing = false } }
                 }
             }

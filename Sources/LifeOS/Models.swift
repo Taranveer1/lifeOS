@@ -1,7 +1,12 @@
 import Foundation
 
+func plannerDuration(minutes: Int) -> String {
+    Duration.seconds(Double(minutes) * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated))
+}
+
 enum ItemKind: String, CaseIterable, Codable, Identifiable {
     case task, event, note, habit, collection
+    static let supported: [Self] = [.task, .event, .note]
     var id: Self { self }
     var label: String { rawValue.capitalized }
     var symbol: String {
@@ -48,6 +53,7 @@ struct Item: Identifiable, Codable, Equatable {
     var completedAt: Date?
     var priority = 0
     var estimatedMinutes: Int?
+    var boardRank: Double?
     var referenceURLs: [URL]?
     var notificationMinutes: Int?
     var repeatRule: RepeatRule = .none
@@ -58,6 +64,9 @@ struct Item: Identifiable, Codable, Equatable {
     var subtasks: [Subtask] = []
     var links: [UUID] = []
     var attachments: [Attachment] = []
+    var isPlannerItem: Bool {
+        ItemKind.supported.contains(kind) && groupType == nil && savedView == nil && meal == nil && foodEntry == nil && grocery == nil && workout == nil && nutrientGoals == nil
+    }
     var habitDays: [String] = []
     var workBlockFor: UUID?
     var availableDuringEvent: Bool?
@@ -65,6 +74,7 @@ struct Item: Identifiable, Codable, Equatable {
     var reviewedDay: String?
     var plannedDay: String?
     var boardPlacement: BoardPlacement?
+    var archivedAt: Date?
     var groupType: String?
     var meetingURL: URL?
     var collectionID: UUID?
@@ -76,6 +86,7 @@ struct Item: Identifiable, Codable, Equatable {
     var grocery: PantryBatch?
     var workout: WorkoutSession?
     var savedView: SavedView?
+    var sharedRevision: SharedRevision?
     var remote: RemoteLink?
     var apple: AppleRef?
     var sourceName: String?
@@ -130,12 +141,14 @@ struct SavedView: Codable, Identifiable, Equatable {
 }
 
 enum Page: Hashable, Codable {
-    case trainingNutrition, today, upcoming, calendar, notes, tasks, events, habits, inbox, favorites, trash, analytics
+    case home, lists, archive, plan, trainingNutrition, today, upcoming, calendar, notes, tasks, events, habits, inbox, favorites, trash, analytics
     case folder(String), tag(String), saved(SavedView.ID), collections, collection(UUID)
     var label: String {
         switch self {
         case .folder(let name), .tag(let name): name
         case .trainingNutrition: "Training & Nutrition"
+        case .plan: "Task board"
+        case .inbox: "Inbox"
         case .saved: "Saved view"
         case .collection: "Collection"
         default: String(describing: self).capitalized
@@ -144,6 +157,9 @@ enum Page: Hashable, Codable {
     var symbol: String {
         switch self {
         case .trainingNutrition: "figure.run"
+        case .home: "house"
+        case .archive: "archivebox"
+        case .plan: "rectangle.split.3x1"
         case .today: "sun.max.fill"
         case .upcoming: "calendar.badge.clock"
         case .calendar: "calendar"
@@ -158,7 +174,7 @@ enum Page: Hashable, Codable {
         case .folder: "folder"
         case .tag: "circle.fill"
         case .saved: "rectangle.stack"
-        case .collections, .collection: "square.grid.2x2"
+        case .lists, .collections, .collection: "square.grid.2x2"
         }
     }
 }

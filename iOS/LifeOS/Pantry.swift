@@ -90,11 +90,7 @@ struct PantryView: View {
           }
           Button("Add pantry food", systemImage: "plus") { adding = true }.buttonStyle(
             SolidButton())
-          Picker("Show", selection: $filter) {
-            Text("All").tag("")
-            Text("Next 7 days").tag("soon")
-            Text("Past date").tag("past")
-          }.pickerStyle(.segmented)
+          PillSegmentedBar(title: "Pantry filter", options: [("All", ""), ("Next 7 days", "soon"), ("Past date", "past")], selection: $filter)
           let visible = batches.filter { item in
             let days = item.daysLeft()
             return (query.isEmpty || item.name.localizedCaseInsensitiveContains(query))

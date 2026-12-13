@@ -5,7 +5,11 @@ enum FocusPhase: String, Codable {
     case focus = "Focus", shortBreak = "Short break", longBreak = "Long break"
 }
 
-struct FocusSession: Codable {
+enum TaskClock: String, Codable { case estimate, elapsed }
+
+struct FocusSession: Codable, Equatable {
+    var startedAt: Date?
+    var taskClock: TaskClock?
     var taskID: UUID?
     var title: String
     var phase: FocusPhase
@@ -13,12 +17,35 @@ struct FocusSession: Codable {
     var remaining: TimeInterval
     var deadline: Date?
 
+    func balance(at date: Date) -> TimeInterval {
+        deadline?.timeIntervalSince(date) ?? remaining
+    }
+
+    func clockText(at date: Date) -> String {
+        let balance = balance(at: date)
+        let overtime = taskClock == .estimate && balance < 0
+        let seconds = taskClock == nil ? Int(ceil(secondsLeft(at: date))) :
+            balance > 0 ? Int(ceil(balance)) : Int(abs(balance))
+        return (overtime ? "+" : "") + String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
     func secondsLeft(at date: Date) -> TimeInterval {
         min(duration, max(0, deadline?.timeIntervalSince(date) ?? remaining))
     }
 }
 
+struct RecordedSession: Identifiable, Codable {
+    var id = UUID()
+    var taskID: UUID?
+    let title: String
+    let phase: FocusPhase
+    let started: Date
+    let ended: Date
+    let seconds: TimeInterval
+}
+
 struct FocusLog: Codable {
+    var sessions: [RecordedSession]?
     var session: FocusSession?
     var seconds: [UUID: TimeInterval] = [:]
     var rounds = 0
@@ -64,21 +91,49 @@ struct FocusLog: Codable {
         let minutes = min(log.focusMinutes, minutesAvailable ?? log.focusMinutes)
         guard minutes > 0 else { return }
         let seconds = Double(minutes * 60)
-        log.session = FocusSession(taskID: task?.id, title: task?.title ?? "Personal focus", phase: .focus, duration: seconds,
+        log.session = FocusSession(startedAt: date, taskID: task?.id, title: task?.title ?? "Personal focus", phase: .focus, duration: seconds,
                                    remaining: seconds, deadline: date.addingTimeInterval(seconds))
+        if let task { openFocusLinks(task) }
+        persist()
+    }
+
+    private func openFocusLinks(_ task: Item) {
+        let approved = Set(defaults.stringArray(forKey: "focus.links." + task.id.uuidString) ?? [])
+        for url in Set(task.referenceURLs ?? []) where approved.contains(url.absoluteString) && ["http", "https"].contains(url.scheme?.lowercased()) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    var boardPomodoro: Bool {
+        get { defaults.object(forKey: "board.pomodoro") as? Bool ?? true }
+        set { objectWillChange.send(); defaults.set(newValue, forKey: "board.pomodoro") }
+    }
+
+    func startBoardTask(_ task: Item, at date: Date = .now) {
+        advance(to: date)
+        guard log.session == nil, task.kind == .task, !task.completed, !task.deleted else { return }
+        if boardPomodoro { start(task, at: date); return }
+        let duration = Double(max(0, task.estimatedMinutes ?? 0)) * 60
+        now = date
+        log.session = FocusSession(startedAt: date, taskClock: duration > 0 ? .estimate : .elapsed, taskID: task.id, title: task.title,
+                                   phase: .focus, duration: duration, remaining: duration, deadline: date.addingTimeInterval(duration))
+        openFocusLinks(task)
         persist()
     }
 
     func advance(to date: Date) {
         now = date
-        guard var session = log.session, let deadline = session.deadline, deadline <= date else { return }
+        guard var session = log.session, session.taskClock == nil, let deadline = session.deadline, deadline <= date else { return }
+        record(session, seconds: session.duration, until: deadline)
         if session.phase == .focus {
             if let taskID = session.taskID { log.seconds[taskID, default: 0] += session.duration }
             log.rounds = (log.rounds + 1) % 4
             session.phase = log.rounds == 0 ? .longBreak : .shortBreak
             session.duration = Double((log.rounds == 0 ? log.longMinutes : log.shortMinutes) * 60)
             session.remaining = session.duration
+            session.startedAt = deadline
             session.deadline = deadline.addingTimeInterval(session.duration)
+            if let end = session.deadline, end <= date { record(session, seconds: session.duration, until: end) }
             log.session = session.deadline! > date ? session : nil
         } else {
             log.session = nil
@@ -86,11 +141,21 @@ struct FocusLog: Codable {
         persist()
     }
 
+    func takeBreak(at date: Date = .now) {
+        advance(to: date)
+        guard let task = log.session, task.phase == .focus else { return }
+        end(at: date)
+        let duration = Double(log.shortMinutes * 60)
+        log.session = FocusSession(startedAt: date, taskID: task.taskID, title: task.title, phase: .shortBreak,
+                                   duration: duration, remaining: duration, deadline: date.addingTimeInterval(duration))
+        persist()
+    }
+
     func togglePause(at date: Date = .now) {
         advance(to: date)
         guard var session = log.session else { return }
         if session.deadline != nil {
-            session.remaining = session.secondsLeft(at: date)
+            session.remaining = session.taskClock == nil ? session.secondsLeft(at: date) : session.balance(at: date)
             session.deadline = nil
         } else {
             session.deadline = date.addingTimeInterval(session.remaining)
@@ -102,16 +167,34 @@ struct FocusLog: Codable {
     func end(at date: Date = .now) {
         advance(to: date)
         guard let session = log.session else { return }
-        if session.phase == .focus, let taskID = session.taskID {
-            log.seconds[taskID, default: 0] += session.duration - session.secondsLeft(at: date)
-        }
+        let duration = max(0, session.duration - (session.taskClock == nil ? session.secondsLeft(at: date) : session.balance(at: date)))
+        record(session, seconds: duration, until: date)
+        if session.phase == .focus, let taskID = session.taskID { log.seconds[taskID, default: 0] += duration }
         log.session = nil
         persist()
     }
 
+    func mergeHistory(_ entries: [RecordedSession]) {
+        var seen = Set((log.sessions ?? []).map(\.id))
+        let new = entries.filter { seen.insert($0.id).inserted }
+        guard !new.isEmpty else { return }
+        log.sessions = (log.sessions ?? []) + new
+        for entry in new where entry.phase == .focus {
+            if let id = entry.taskID { log.seconds[id, default: 0] += entry.seconds }
+        }
+        persist()
+    }
+
+    private func record(_ session: FocusSession, seconds: TimeInterval, until end: Date) {
+        guard seconds > 0 else { return }
+        let entry = RecordedSession(taskID: session.taskID, title: session.title, phase: session.phase,
+                                    started: session.startedAt ?? end.addingTimeInterval(-seconds), ended: end, seconds: seconds)
+        if log.sessions == nil { log.sessions = [] }
+        log.sessions?.append(entry)
+    }
+
     var countdown: String {
-        let seconds = Int(ceil(log.session?.secondsLeft(at: now) ?? 0))
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        log.session?.clockText(at: now) ?? "0:00"
     }
 
     private func persist() {
@@ -202,32 +285,7 @@ struct PomodoroButton: View {
     private func duration(_ name: String, _ minutes: Int) -> some View {
         VStack(spacing: 3) {
             Text(name).font(.caption).foregroundStyle(muted)
-            Text("\(minutes) min").font(.callout.weight(.medium).monospacedDigit())
-        }
-    }
-}
-
-struct FocusControls: View {
-    @ObservedObject var timer: FocusTimer
-    var body: some View {
-        if let session = timer.log.session {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label(session.phase.rawValue, systemImage: session.phase == .focus ? "timer" : "cup.and.saucer")
-                    Spacer()
-                    Text(timer.countdown).font(.title2.bold().monospacedDigit())
-                }.foregroundStyle(coral)
-                Text(session.title).font(.headline).lineLimit(2)
-                ProgressView(value: session.duration - session.secondsLeft(at: timer.now), total: session.duration)
-                    .tint(coral).accessibilityLabel("Elapsed " + session.phase.rawValue)
-                HStack {
-                    Button { timer.togglePause() } label: {
-                        Label(session.deadline == nil ? "Resume" : "Pause", systemImage: session.deadline == nil ? "play.fill" : "pause.fill")
-                    }.controlSize(.small)
-                    Spacer()
-                    Button(session.phase == .focus ? "End focus" : "End break") { timer.end() }.buttonStyle(.plain).font(.caption)
-                }
-            }.padding(12).background(soft, in: RoundedRectangle(cornerRadius: 12))
+            Text(plannerDuration(minutes: minutes)).font(.callout.weight(.medium).monospacedDigit())
         }
     }
 }
@@ -236,13 +294,20 @@ struct FocusButton: View {
     @ObservedObject var timer: FocusTimer
     let task: Item
     var compact = false
-    var minutesAvailable: Int?
+    @EnvironmentObject private var planner: Planner
+    @Environment(\.openWindow) private var openWindow
+    var showFocus: (() -> Void)?
     var body: some View {
-        let running = timer.log.session != nil
-        Button { timer.start(task, within: minutesAvailable) } label: {
-            if compact { Image(systemName: "timer") } else { Label("Start Pomodoro", systemImage: "timer") }
-        }.disabled(running).help(running ? "A timer is already active" : "Start a \(min(timer.log.focusMinutes, minutesAvailable ?? timer.log.focusMinutes))-minute focus on " + task.title)
-        .accessibilityLabel("Start Pomodoro on " + task.title)
+        let current = timer.log.session
+        let label = current?.taskID == task.id ? (current?.phase != .focus ? "Start focus" : current?.deadline == nil ? "Resume" : "Open timer") : current == nil ? "Start" : "Switch"
+        Button {
+            if planner.beginTaskFocus(task) {
+                if let showFocus { showFocus() } else { openWindow(id: "task-focus") }
+            }
+        } label: {
+            if compact { Image(systemName: "play.fill") }
+            else { Label(label, systemImage: "play.fill").fixedSize() }
+        }.accessibilityLabel(label + " " + task.title).help(label + " · " + task.title)
     }
 }
 
@@ -253,7 +318,7 @@ struct FocusPreferences: View {
             ForEach([FocusPhase.focus, .shortBreak, .longBreak], id: \.self) { phase in
                 let minutes = phase == .focus ? timer.log.focusMinutes : phase == .shortBreak ? timer.log.shortMinutes : timer.log.longMinutes
                 Stepper(value: Binding(get: { minutes }, set: { timer.configure(phase, minutes: $0) }), in: 1...180) {
-                    LabeledContent(phase.rawValue, value: "\(minutes) min")
+                    LabeledContent(phase.rawValue, value: plannerDuration(minutes: minutes))
                 }
             }
             Text("A long break follows every fourth completed focus round.").font(.callout).foregroundStyle(muted)
@@ -264,14 +329,16 @@ struct FocusPreferences: View {
 struct TaskFocusDetail: View {
     @ObservedObject var timer: FocusTimer
     let task: Item
+    @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject private var planner: Planner
     @State private var hovering = false
 
     var body: some View {
         let seconds = timer.log.seconds[task.id] ?? 0
         if timer.log.session?.taskID == task.id || (!task.completed && !task.deleted) || seconds > 0 {
             VStack(alignment: .leading, spacing: 8) {
-                if let session = timer.log.session, session.taskID == task.id {
-                    activeSession(session)
+                if timer.log.session?.taskID == task.id {
+                    FocusControls(timer: timer)
                 } else if !task.completed && !task.deleted {
                     startButton
                 }
@@ -285,20 +352,20 @@ struct TaskFocusDetail: View {
 
     private var startButton: some View {
         let occupied = timer.log.session != nil
-        let detail = occupied ? "Another timer is in use" : "\(timer.log.focusMinutes) min focus session"
+        let detail = occupied ? "Save current session and switch tasks" : timer.boardPomodoro ? "\(timer.log.focusMinutes) min focus session" : "Task timer"
         let caption = VStack(alignment: .leading, spacing: 3) {
-            Text("Start Pomodoro").font(.system(size: 14, weight: .semibold))
-            Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+            Text(occupied ? "Switch to this task" : timer.boardPomodoro ? "Start Pomodoro" : "Start focus").font(.system(size: 14, weight: .semibold))
+            Text(detail).font(.system(size: 11)).foregroundStyle(muted)
         }
         let play = Image(systemName: "play.fill").font(.system(size: 11, weight: .heavy))
-            .foregroundStyle(occupied ? .white.opacity(0.68) : shell)
+            .foregroundStyle(shell)
             .frame(width: 28, height: 28)
-            .background(occupied ? Color.white.opacity(0.14) : coral, in: Circle())
-        return Button { timer.start(task) } label: {
+            .background(primaryActionFill, in: Circle())
+        return Button { if planner.beginTaskFocus(task) { openWindow(id: "task-focus") } } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 9) {
                     Image(systemName: "timer").font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(occupied ? .white.opacity(0.68) : Color(red: 1, green: 0.62, blue: 0.48))
+                        .foregroundStyle(coral)
                     caption.fixedSize()
                     Spacer(minLength: 0)
                     play
@@ -311,56 +378,19 @@ struct TaskFocusDetail: View {
             }
             .padding(.vertical, 13).padding(.horizontal, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.white)
-            .background(cardSurface(highlighted: hovering && !occupied))
+            .foregroundStyle(ink)
+            .background(cardSurface(highlighted: hovering))
             .contentShape(RoundedRectangle(cornerRadius: 13))
         }
-        .buttonStyle(.plain).disabled(occupied)
+        .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityLabel("Start Pomodoro on " + task.title).accessibilityValue(detail)
-        .help(timer.log.session.map { "Timer in use: " + $0.title } ?? "Start a \(timer.log.focusMinutes)-minute focus session")
-    }
-
-    private func activeSession(_ session: FocusSession) -> some View {
-        let paused = session.deadline == nil
-        let fraction = session.secondsLeft(at: timer.now) / max(1, session.duration)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle().stroke(.white.opacity(0.18), lineWidth: 2.5)
-                    Circle().trim(from: 0, to: fraction)
-                        .stroke(coral, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: session.phase == .focus ? "timer" : "cup.and.saucer")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .frame(width: 32, height: 32).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(paused ? session.phase.rawValue + " paused" : session.phase.rawValue)
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75))
-                    Text(timer.countdown).font(.system(size: 24, weight: .semibold).monospacedDigit())
-                }
-            }.accessibilityElement(children: .combine)
-            HStack(spacing: 8) {
-                Button { timer.togglePause() } label: {
-                    Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
-                        .padding(.horizontal, 10).frame(minHeight: 28)
-                        .foregroundStyle(shell).background(coral, in: Capsule())
-                }
-                Button { timer.end() } label: {
-                    Text(session.phase == .focus ? "End focus" : "End break")
-                        .padding(.horizontal, 8).frame(minHeight: 28)
-                        .background(.white.opacity(0.11), in: Capsule())
-                }
-            }.font(.system(size: 11, weight: .semibold)).buttonStyle(.plain)
-        }
-        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(.white).background(cardSurface(highlighted: false))
+        .help(detail)
     }
 
     private func cardSurface(highlighted: Bool) -> some View {
         RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .fill(Color(white: highlighted ? 0.18 : 0.13))
-            .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.09)) }
+            .fill(highlighted ? coral.opacity(0.13) : soft)
+            .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(ink.opacity(0.08)) }
     }
 }

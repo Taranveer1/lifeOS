@@ -4,6 +4,7 @@ import WidgetKit
 
 @MainActor final class TodaySurface: ObservableObject {
   @Published var status = ""
+  @Published var widgetWarning: String?
   private var last: [TodaySnapshot] = []
   private var pendingManual = false
   private var pendingForeground = false
@@ -37,13 +38,14 @@ import WidgetKit
     var snapshots = (0..<8).compactMap { offset -> TodaySnapshot? in
       guard let date = cal.date(byAdding: .day, value: offset, to: day) else { return nil }
       let meals = journal.entries(on: date)
+      let energy = LoggedEnergy(meals)
       let workouts = blocks.filter { cal.isDate($0.start, inSameDayAs: date) && $0.sport != .focus }
       let scheduled = workouts.filter { !$0.completed && $0.end > now }.prefix(10).map {
         TodaySnapshot.Workout(title: String($0.title.prefix(45)), start: $0.start, end: $0.end)
       }
       return TodaySnapshot(
-        day: date, calories: Int(meals.reduce(0) { $0 + $1.energy }.rounded()),
-        goal: journal.data.goal(on: date), partial: meals.contains(where: \.unknownEnergy),
+        day: date, calories: Int((energy.calories ?? 0).rounded()),
+        goal: journal.data.goal(on: date), partial: energy.isPartial, hasKnownCalories: energy.calories != nil,
         tasks: board.ready && board.issue == nil ? board.today(on: date).count : nil,
         scheduled: scheduled, hadTraining: !workouts.isEmpty,
         finishedTraining: !workouts.isEmpty && workouts.allSatisfy(\.completed),
@@ -54,6 +56,9 @@ import WidgetKit
       if SnapshotStorage.save(snapshots) {
         WidgetCenter.shared.reloadTimelines(ofKind: "LifeOSToday")
         last = snapshots
+        widgetWarning = nil
+      } else {
+        widgetWarning = "The widget could not update. It will retry when LifeOS is open."
       }
     }
     guard let state = snapshots.first else { return }

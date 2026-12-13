@@ -7,9 +7,20 @@ import Darwin
 struct ScreenPlan: Codable, Equatable {
     var selection = FamilyActivitySelection()
     var budgets = Array(repeating: 90, count: 7)
+    var cooldownMinutes: Int?
     static let limits = [15, 30, 45, 60, 90, 120]
+    static let cooldownOptions = [1, 3, 5, 10, 15]
+    var effectiveCooldownMinutes: Int { cooldownMinutes ?? 5 }
     var count: Int { selection.applicationTokens.count + selection.categoryTokens.count + selection.webDomainTokens.count }
     func budget(on date: Date) -> Int { budgets[Calendar.current.component(.weekday, from: date) - 1] }
+}
+
+struct UnblockRecord: Codable, Equatable, Identifiable {
+    let id: UUID
+    let minutes: Int
+    let startedAt: Date
+    let endsAt: Date
+    let isWebsite: Bool
 }
 
 enum ScreenTarget: Codable, Hashable {
@@ -62,7 +73,9 @@ struct ScreenPolicy: Codable, Equatable {
     var window: AccessWindow?
     var request: ShieldRequest?
     var cooldown: Date?
+    var history: [UnblockRecord]?
     var limit: Int { plan.budget(on: day) }
+    var cooldownSeconds: TimeInterval { TimeInterval(plan.effectiveCooldownMinutes * 60) }
     var activity: DeviceActivityName { .init("lifeos.budget." + generation.uuidString) }
 
     mutating func advance(to now: Date) {
@@ -72,7 +85,7 @@ struct ScreenPolicy: Codable, Equatable {
         guard next > day else { return }
         day = next
         required = []; outstanding = []; verified = false
-        used = 0; window = nil; request = nil
+        used = 0; window = nil; request = nil; history = nil
         if let cooldown, cooldown <= now { self.cooldown = nil }
     }
 
@@ -102,7 +115,15 @@ struct ScreenPolicy: Codable, Equatable {
               proposed.target.isProtected(by: plan.selection) else { return false }
         used += minutes
         window = proposed
-        cooldown = proposed.ends.addingTimeInterval(300)
+        cooldown = proposed.ends.addingTimeInterval(cooldownSeconds)
+        let isSite: Bool
+        switch proposed.target {
+        case .app: isSite = false
+        case .site: isSite = true
+        }
+        var log = history ?? []
+        log.insert(UnblockRecord(id: proposed.id, minutes: minutes, startedAt: proposed.starts, endsAt: proposed.ends, isWebsite: isSite), at: 0)
+        history = Array(log.prefix(25))
         return true
     }
 

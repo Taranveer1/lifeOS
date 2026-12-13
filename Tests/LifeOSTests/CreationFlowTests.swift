@@ -10,7 +10,7 @@ final class CreationFlowTests: XCTestCase {
 
     @MainActor func testPageCreationAndLauncherAgree() {
         let planner = makePlanner()
-        for (page, expected) in [(Page.habits, ItemKind.habit), (.calendar, .event), (.events, .event), (.tasks, .task), (.notes, .note), (.collections, .collection)] {
+        for (page, expected) in [(Page.calendar, ItemKind.event), (.notes, .note)] {
             planner.navigate(page)
             XCTAssertEqual(planner.creationKind, expected)
             planner.createOnPage()
@@ -23,13 +23,10 @@ final class CreationFlowTests: XCTestCase {
             XCTAssertEqual(planner.editor?.item.kind, expected)
             planner.editor = nil
         }
-        planner.navigate(.trainingNutrition)
-        planner.nutritionTab = .goals
-        let request = planner.nutritionAddRequest
+        planner.navigate(.plan)
         planner.createOnPage()
+        XCTAssertTrue(planner.backlogCapture)
         XCTAssertNil(planner.editor)
-        XCTAssertEqual(planner.creationLabel, "Log food")
-        XCTAssertEqual(planner.nutritionAddRequest, request + 1)
     }
 
     @MainActor func testCreationKeepsFolderTagFavoriteAndSelectedDay() {

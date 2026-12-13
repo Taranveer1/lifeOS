@@ -173,7 +173,7 @@ extension DailyWorkflowTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let service = BookingCalendar()
-        let planner = Planner(demo: true, directory: directory, appleService: service, examples: false)
+        let planner = Planner(demo: true, directory: directory, appleService: service, appleServices: AppleService.allCases, examples: false)
         await planner.connect(.calendar)
         await planner.finishRefresh()
         let task = Item(kind: .task, title: "Schedule me")

@@ -33,18 +33,6 @@ import AppKit
                 let models = try await ClaudeCatalog.shared.models(key: credential.key)
                 print("Available Claude models: \(models.count)")
             } catch { FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8)); exit(1) }
-        } else if CommandLine.arguments.contains("--check-apple") {
-            let apple = ApplePlanner()
-            _ = NSApplication.shared
-            NSApp.setActivationPolicy(.accessory)
-            do {
-                for service in AppleService.allCases where !apple.authorized(service) {
-                    print("Waiting for macOS access to " + service.rawValue); fflush(stdout)
-                    guard try await apple.request(service) else { throw PlannerError.message(service.rawValue + " permission was declined.") }
-                }
-                try await apple.verifyRoundTrips()
-                print("Passed Calendar and Reminders account round trips; temporary lists removed.")
-            } catch { FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8)); exit(1) }
         } else if CommandLine.arguments.contains("--mcp") {
             let demo = CommandLine.arguments.contains("--demo")
             let folder = demo ? FileManager.default.temporaryDirectory.appendingPathComponent("LifeOS-MCP-\(UUID())") : nil
@@ -64,11 +52,11 @@ import AppKit
     var tools: [Object] {
         [
             spec("search_items","Find active planner items by title, note text, or tag.",fields:["query":"Search text"]),
-            spec("get_day","Get events, tasks, and habits for a date.",fields:["date":"YYYY-MM-DD or ISO 8601 timestamp, default today"]),
+            spec("get_day","Get events, and tasks for a date.",fields:["date":"YYYY-MM-DD or ISO 8601 timestamp, default today"]),
             spec("get_item","Read one item and its links.",fields:["id":"Item UUID"],required:["id"]),
-            spec("create_item","Create a task, event, habit, or note. Tasks and events use the configured Apple destination.",fields:["kind":"task, event, habit, or note","title":"Item title","body":"Note or description","date":"ISO 8601 start or due time","end":"ISO 8601 event end"],required:["kind","title"]),
+            spec("create_item","Create a task, event, or note. Events use the configured calendar destination.",fields:["kind":"task, event, or note","title":"Item title","body":"Note or description","date":"ISO 8601 start or due time","end":"ISO 8601 event end"],required:["kind","title"]),
             spec("update_item","Edit the supplied fields of an item.",fields:["id":"Item UUID","title":"New title","body":"New notes","date":"ISO 8601 date","end":"ISO 8601 event end","state":"Open, In progress, Waiting"],required:["id"]),
-            spec("complete_task","Set task completion or record a habit check-in.",fields:["id":"Item UUID","completed":"true or false"],required:["id","completed"]),
+            spec("complete_task","Set task completion.",fields:["id":"Item UUID","completed":"true or false"],required:["id","completed"]),
             spec("link_items","Link two planner items.",fields:["id":"Item UUID","target":"Related UUID"],required:["id","target"]),
             spec("undo_edit","Undo the last edit in this MCP session.")
         ]
@@ -133,9 +121,8 @@ import AppKit
         let original = planner.active.first { $0.id.uuidString.caseInsensitiveCompare(args["id"] ?? "") == .orderedSame }
         var item: Item
         if name == "create_item" {
-            guard let kind = ItemKind(rawValue:args["kind"] ?? ""), let title = args["title"] else { throw PlannerError.message("A valid kind and title are required.") }
+            guard let kind = ItemKind(rawValue:args["kind"] ?? ""), ItemKind.supported.contains(kind), let title = args["title"] else { throw PlannerError.message("A valid kind and title are required.") }
             item = Item(kind:kind,title:title)
-            if kind == .habit { item.date = Calendar.current.startOfDay(for: .now); item.repeatRule = .daily; item.allDay = args["date"] == nil }
         } else {
             guard let original else { throw PlannerError.message("Unknown item ID.") }; item = original
         }
@@ -155,9 +142,8 @@ import AppKit
                 item.state = state
             }
         case "complete_task":
-            guard [.task,.habit].contains(item.kind), let value = args["completed"].flatMap(Bool.init) else { throw PlannerError.message("Provide true or false for a task or habit.") }
-            if item.kind == .habit { let key = Item.dayKey(.now); item.habitDays.removeAll { $0 == key }; if value { item.habitDays.append(key) } }
-            else { item.completed = value }
+            guard item.kind == .task, let value = args["completed"].flatMap(Bool.init) else { throw PlannerError.message("Provide true or false for a task.") }
+            item.completed = value
         case "link_items":
             guard let target = args["target"].flatMap(UUID.init(uuidString:)), target != item.id, planner.active.contains(where: { $0.id == target }) else { throw PlannerError.message("Unknown target ID.") }
             if !item.links.contains(target) { item.links.append(target) }

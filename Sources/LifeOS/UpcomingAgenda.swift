@@ -63,13 +63,13 @@ struct UpcomingAgenda: View {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             ForEach(populated) { day in
                                 HStack(alignment: .top, spacing: 12) {
-                                    dayLabel(day).frame(width: geometry.size.width < 430 ? 72 : 99, alignment: .leading)
+                                    dayLabel(day).frame(width: min(102, max(70, geometry.size.width * 0.17)), alignment: .leading)
                                     rows(day)
                                 }.padding(.vertical, 11)
                                     .dropDestination(for: String.self) { ids, _ in move(ids, to: day.date) }
                                 if day.id != populated.last?.id { Divider().opacity(0.55) }
                             }
-                        }.padding(.horizontal, 22)
+                        }.padding(.horizontal, 24).padding(.top, 8)
                     }
                 }
             }
@@ -89,8 +89,8 @@ struct UpcomingAgenda: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(day.items) { item in
                 ItemRow(item: item, compact: true, occurrence: day.date)
-                    .padding(.horizontal, 5).padding(.vertical, 2)
-                    .background(soft.opacity(0.68), in: RoundedRectangle(cornerRadius: 9))
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(soft.opacity(0.82), in: RoundedRectangle(cornerRadius: 9))
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -20,9 +20,10 @@ extension ItemKind {
 
 struct TagPill: View {
     let text: String
+    var subdued = false
     var body: some View {
         Text(text).font(.system(size: 10, weight: .semibold)).padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(tagColor(text)).background(tagColor(text).opacity(0.13), in: Capsule())
+            .foregroundStyle(subdued ? ink.opacity(0.78) : tagColor(text)).background(tagColor(text).opacity(subdued ? 0.16 : 0.13), in: Capsule())
     }
 }
 struct ItemRow: View {
@@ -39,15 +40,17 @@ struct ItemRow: View {
                 Button { planner.toggle(item, on: occurrence, selectSaved: false) } label: {
                     ZStack {
                         let box = RoundedRectangle(cornerRadius: 5)
-                        box.strokeBorder(done ? ink : item.priority > 0 ? Color.orange : .gray.opacity(0.52), lineWidth: 1.5)
+                        box.strokeBorder(done ? ink : item.priority > 0 ? Color.orange : item.state == .active ? coral : .gray.opacity(0.52), lineWidth: 1.5)
                         if done {
                             box.fill(ink)
                             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(paper)
-                        } else if item.kind == .habit {
+                        } else if compact && item.state == .active {
+                            Image(systemName: "circle.righthalf.filled").font(.system(size: 10))
+                        } else if item.kind == .habit && !compact {
                             Image(systemName: "flame").font(.system(size: 10)).foregroundStyle(muted)
                         }
                     }
-                    .frame(width: 18, height: 18)
+                    .frame(width: compact && occurrence != nil ? 16 : 18, height: compact && occurrence != nil ? 16 : 18)
                     .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
                 }
@@ -99,9 +102,7 @@ struct ItemRow: View {
                     }
                     Button("Open details") { planner.select(item.id) }
                     Button("Edit…") { planner.edit(item) }.disabled(item.readOnly)
-                    Button(item.starred ? "Remove from favorites" : "Add to favorites") {
-                        var next = item; next.starred.toggle(); _ = planner.save(next, original: item, destination: item.apple?.calendarID)
-                    }.disabled(item.readOnly)
+
                     Divider()
                     Button("Move to Trash…", role: .destructive) { confirmDelete = true }.disabled(item.readOnly)
                 }
@@ -112,13 +113,13 @@ struct ItemRow: View {
     private func details(done: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
             if item.kind != .task && item.kind != .habit {
-                Image(systemName: item.kind.symbol)
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(item.kind.tint)
+                Image(systemName: compact && item.kind == .event ? "circle.fill" : item.kind.symbol)
+                    .font(.system(size: compact && item.kind == .event ? 6 : 12, weight: .medium)).foregroundStyle(item.kind.tint)
                     .frame(width: libraryCard ? 30 : 18, height: libraryCard ? 30 : 18)
                     .background(libraryCard ? item.kind.tint.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8))
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(.system(size: compact ? 13 : 14, weight: .medium)).lineLimit(occurrence == nil ? 1 : 2)
+                Text(item.title).font(.system(size: compact ? 13 : 14, weight: compact ? .semibold : .medium)).lineLimit(occurrence == nil ? 1 : 2)
                     .strikethrough(done).foregroundStyle(done ? .gray : ink)
                 if libraryCard, item.kind == .note,
                    let preview = item.body.split(whereSeparator: \.isNewline).first {
@@ -138,17 +139,22 @@ struct ItemRow: View {
                             else if occurrence == nil && (planner.page != .today || compact) { Text(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).foregroundStyle(muted) }
                             if let occurrence, item.kind == .event && (item.allDay || date < Calendar.current.startOfDay(for: occurrence)) {
                                 Text(item.allDay ? "All day" : "Continues").foregroundStyle(muted)
-                            } else if !item.allDay { Text(date.formatted(date: .omitted, time: .shortened)).foregroundStyle(muted) }
+                            } else if !item.allDay { Text(timeLabel(date))
+                                .foregroundStyle(compact && item.kind == .task && date < .now && !done ? coral : muted) }
                         }
-                        if item.kind == .habit {
+                        if item.kind == .habit && !compact {
                             let stats = item.habitStats(asOf: occurrence ?? planner.day)
                             if libraryCard { Text((item.repeatRule == .none ? RepeatRule.daily : item.repeatRule).rawValue.capitalized).foregroundStyle(muted) }
                             Label("\(stats.streak)", systemImage: "flame")
                                 .foregroundStyle(item.kind.tint).help("\(stats.streak) in a row")
                             Text("\(stats.monthRate)% this month").foregroundStyle(muted)
                         }
-                        if !item.folder.isEmpty { TagPill(text: item.folder) }
-                        if let first = item.tags.first, first != item.folder { TagPill(text: first) }
+                        if compact {
+                            if let tag = item.tags.first ?? (item.folder.isEmpty ? nil : item.folder) { TagPill(text: tag, subdued: true) }
+                        } else {
+                            if !item.folder.isEmpty { TagPill(text: item.folder) }
+                            if let first = item.tags.first, first != item.folder { TagPill(text: first) }
+                        }
                         if item.readOnly { Image(systemName: "lock").foregroundStyle(muted) }
                     }.font(.system(size: 11)).lineLimit(1)
                 }
@@ -170,6 +176,12 @@ struct ItemRow: View {
         .accessibilityHint("Open details")
         .accessibilityIdentifier("item-row-details-" + item.id.uuidString)
         .accessibilityAction { planner.select(item.id) }
+    }
+
+    private func timeLabel(_ date: Date) -> String {
+        guard compact else { return date.formatted(date: .omitted, time: .shortened) }
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%d:%02d", clock.hour ?? 0, clock.minute ?? 0)
     }
 
     private var libraryCard: Bool {
@@ -217,14 +229,20 @@ struct RailView: View {
         else {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Text("Inbox").font(.system(size: 20, weight: .bold)).tracking(-0.6)
+                    Text("Backlog").font(.system(size: 20, weight: .bold)).tracking(-0.6)
                     Spacer()
-                    Menu(filter?.label ?? "All") {
+                    Menu {
                         Button("All") { filter = nil }
-                        ForEach(ItemKind.allCases) { kind in Button(kind.label) { filter = kind } }
-                    }.fixedSize().menuStyle(.borderlessButton)
+                        ForEach(ItemKind.supported) { kind in Button(kind.label) { filter = kind } }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(filter?.label ?? "All")
+                            Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                        }.font(.caption.weight(.medium)).foregroundStyle(muted)
+                            .padding(.horizontal, 9).frame(height: 25).background(soft, in: Capsule())
+                    }.fixedSize().menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("Filter backlog")
                     ToolButton(icon: "line.3.horizontal.decrease", hint: "Toggle grouping") { groupByDate.toggle() }
-                    ToolButton(icon: "sidebar.right", hint: "Hide Inbox") { planner.showRail = false }
+                    ToolButton(icon: "sidebar.right", hint: "Hide backlog") { planner.showRail = false }
                 }.padding(.bottom, 13)
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 6).stroke(.gray.opacity(0.4), lineWidth: 1.5).frame(width: 18, height: 18)
@@ -240,13 +258,13 @@ struct RailView: View {
                         if groupByDate {
                             let start = Calendar.current.startOfDay(for: planner.day)
                             section("Overdue", values.filter { $0.kind == .task && !planner.isInInbox($0) && ($0.date ?? .distantFuture) < start })
-                            section("Inbox", values.filter(planner.isInInbox))
+                            section("Backlog", values.filter(planner.isInInbox))
                             section("Today", values.filter { !planner.isInInbox($0) && $0.isOnAgenda(on: planner.day) && !($0.kind == .task && ($0.date ?? .distantFuture) < start) })
                         } else { section("All", values) }
                     }
                 }
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 17).padding(.top, 22)
+            }.padding(.horizontal, 22).padding(.top, 24)
         }
     }
     @ViewBuilder private func section(_ title: String, _ values: [Item]) -> some View {
@@ -320,117 +338,6 @@ struct DetailView: View {
         }
     }
 }
-struct BoardView: View {
-    @EnvironmentObject var planner: Planner
-    @State private var dropColumn: String?
-    private let columns = ["Open", "In progress", "Waiting", "Done"]
-    var body: some View {
-        GeometryReader { area in
-            let width = min(296, max(194, (area.size.width - 66) / 4))
-            let groups = Dictionary(grouping: planner.visible) { $0.completed ? "Done" : $0.state.rawValue }
-            ScrollView([.horizontal, .vertical]) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(columns, id: \.self) { name in
-                        let cards = groups[name] ?? []
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(spacing: 7) {
-                                Circle().fill(columnColor(name)).frame(width: 7, height: 7)
-                                Text(name).font(.callout.weight(.semibold))
-                                Spacer()
-                                Text("\(cards.count)").font(.caption.weight(.medium).monospacedDigit()).foregroundStyle(muted)
-                            }.padding(.horizontal, 3).padding(.vertical, 4)
-                            ForEach(cards) { item in
-                                if item.kind == .task { TaskBoardCard(item: item) }
-                                else { ItemRow(item: item).background(paper, in: RoundedRectangle(cornerRadius: 10)) }
-                            }
-                            if cards.isEmpty {
-                                Text("Drop a task here").font(.caption).foregroundStyle(muted)
-                                    .frame(maxWidth: .infinity, minHeight: 48)
-                                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(muted.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4,4])) }
-                            }
-                        }.padding(10).frame(width: width, alignment: .topLeading)
-                        .background(soft.opacity(0.68), in: RoundedRectangle(cornerRadius: 13))
-                        .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(dropColumn == name ? coral : .clear, lineWidth: 1.5) }
-                        .dropDestination(for: String.self) { ids, _ in
-                            guard let id = ids.first, let item = planner.active.first(where: { $0.id.uuidString == id && $0.kind == .task && !$0.readOnly }) else { return false }
-                            var next = item
-                            next.completed = name == "Done"; next.state = TaskState(rawValue: name) ?? .open
-                            return planner.save(next, original: item, destination: item.apple?.calendarID)
-                        } isTargeted: { over in
-                            if over { dropColumn = name } else if dropColumn == name { dropColumn = nil }
-                        }
-                    }
-                }.padding(15).frame(minWidth: area.size.width, alignment: .topLeading)
-            }
-        }
-    }
-    private func columnColor(_ name: String) -> Color {
-        switch name {
-        case "In progress": .blue
-        case "Waiting": .orange
-        case "Done": .green
-        default: muted
-        }
-    }
-}
-struct ItemTable: View {
-    @EnvironmentObject var planner: Planner
-    @State private var sorting = [KeyPathComparator(\Item.tableDate)]
-    var body: some View {
-        Table(planner.visible.sorted(using:sorting), selection: $planner.selection, sortOrder:$sorting) {
-            TableColumn("Title", value: \.title)
-            TableColumn("Type",value: \.tableKind).width(52)
-            TableColumn("Date",value: \.tableDate) { Text($0.date?.formatted(date: .abbreviated, time: .omitted) ?? "—") }
-            TableColumn("Status",value: \.tableState)
-        }.contextMenu(forSelectionType: UUID.self) { ids in
-            if let id = ids.first, let item = planner.active.first(where: { $0.id == id }) {
-                Button("Open details") { planner.select(id) }
-                if item.kind == .task {
-                    Button(item.completed ? "Reopen" : "Complete") { planner.toggle(item, selectSaved: false) }.disabled(item.readOnly)
-                    if !item.completed {
-                        Button("Find time…") { planner.findTime(for: item) }
-                        if !item.isOnAgenda(on: .now) { Button("Plan for today") { planner.planForToday(item) } }
-                        else if item.plannedDay != nil && !item.happens(on: .now) { Button("Remove from today") { planner.removeFromToday(item) } }
-                    }
-                }
-            }
-        }.onChange(of: planner.selection) { _,id in if id != nil { planner.openRail(.details) } }
-    }
-}
-struct AnalyticsPage: View {
-    @EnvironmentObject var planner: Planner
-    var body: some View {
-        let month = Calendar.current.dateInterval(of: .month, for: .now)!
-        let active = planner.active
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(Date.now.formatted(.dateTime.month(.wide).year())).font(.headline)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 10)], spacing: 10) {
-                    metric("Tasks created", icon: "plus.square", color: .blue, value: active.filter { $0.kind == .task && month.contains($0.created) }.count)
-                    metric("Scheduled events", icon: "calendar", color: coral, value: active.filter { $0.kind == .event && $0.date.map(month.contains) == true }.count)
-                }
-                Text("Workspace totals").font(.headline).padding(.top, 4)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 10)], spacing: 10) {
-                    metric("Completed tasks", icon: "checkmark.square", color: .blue, value: active.filter { $0.kind == .task && $0.completed }.count)
-                    metric("Habits", icon: "flame", color: .teal, value: active.filter { $0.kind == .habit }.count)
-                }
-            }.padding(.horizontal, 23).padding(.vertical, 8)
-        }
-    }
-
-    private func metric(_ title: String, icon: String, color: Color, value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(value, format: .number).font(.system(size: 29, weight: .semibold)).monospacedDigit()
-                Spacer()
-                Image(systemName: icon).foregroundStyle(color).frame(width: 30, height: 30)
-                    .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
-            }
-            Text(title).font(.callout).foregroundStyle(muted)
-        }.plannerCard().accessibilityElement(children: .combine)
-    }
-}
-
 enum TaskListGroup: Hashable, Comparable {
     case inbox, overdue, today, tomorrow, later(Date), completed
 
@@ -447,121 +354,12 @@ enum TaskListGroup: Hashable, Comparable {
 
     var title: String {
         switch self {
-        case .inbox: "Inbox"
+        case .inbox: "Backlog"
         case .overdue: "Overdue"
         case .today: "Today"
         case .tomorrow: "Tomorrow"
         case .later(let date): date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         case .completed: "Completed"
         }
-    }
-}
-
-struct TaskGroups: View {
-    var body: some View {
-        GeometryReader { geometry in
-            ScrollViewReader { scroll in
-                TaskGroupList(stacked: geometry.size.width < 490,
-                              labelWidth: min(155, max(95, geometry.size.width * 0.21)),
-                              scroll: scroll)
-            }
-        }
-    }
-}
-
-// Group membership is part of a row's display identity. Completing a task replaces its
-// open row with a Completed row, even when the task is the only visible search result.
-private struct TaskListEntry: Identifiable {
-    enum ID: Hashable {
-        case heading(TaskListGroup)
-        case task(TaskListGroup, UUID)
-    }
-    let group: TaskListGroup
-    let item: Item?
-    let headingCount: Int?
-    let divider: Bool
-
-    var id: ID { item.map { .task(group, $0.id) } ?? .heading(group) }
-}
-
-private struct TaskGroupList: View {
-    @EnvironmentObject var planner: Planner
-    @State private var collapsed: Set<TaskListGroup> = [.completed]
-    let stacked: Bool
-    let labelWidth: CGFloat
-    let scroll: ScrollViewProxy
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 5) {
-                ForEach(entries) { entry in
-                    VStack(alignment: .leading, spacing: 5) {
-                        if entry.divider { Divider().padding(.vertical, 8) }
-                        if let item = entry.item {
-                            HStack(alignment: .top, spacing: 12) {
-                                if !stacked {
-                                    if let count = entry.headingCount {
-                                        heading(entry.group, count: count, stacked: false)
-                                            .frame(width: labelWidth, alignment: .leading)
-                                    } else { Color.clear.frame(width: labelWidth, height: 1) }
-                                }
-                                ItemRow(item: item)
-                            }
-                        } else if let count = entry.headingCount {
-                            heading(entry.group, count: count, stacked: stacked)
-                        }
-                    }
-                }
-            }.padding(.horizontal, stacked ? 14 : 22).padding(.vertical, 8)
-        }
-        .task(id: revealID) {
-            guard let id = revealID, let item = planner.visible.first(where: { $0.id == id }) else { return }
-            let group = TaskListGroup(item)
-            collapsed.remove(group)
-            await Task.yield()
-            if !Task.isCancelled { scroll.scrollTo(TaskListEntry.ID.task(group, id), anchor: .center) }
-        }
-    }
-
-    private var entries: [TaskListEntry] {
-        let groups = Dictionary(grouping: planner.visible) { TaskListGroup($0) }
-        var entries: [TaskListEntry] = []
-        for group in groups.keys.sorted() {
-            guard let tasks = groups[group] else { continue }
-            let folded = collapsed.contains(group)
-            let separateHeading = stacked || folded
-            let divide = !entries.isEmpty
-            if separateHeading {
-                entries.append(TaskListEntry(group: group, item: nil, headingCount: tasks.count, divider: divide))
-            }
-            if !folded {
-                for (index, task) in tasks.enumerated() {
-                    let first = index == 0 && !separateHeading
-                    entries.append(TaskListEntry(group: group, item: task, headingCount: first ? tasks.count : nil, divider: first && divide))
-                }
-            }
-        }
-        return entries
-    }
-
-    private func heading(_ group: TaskListGroup, count: Int, stacked: Bool) -> some View {
-        Button {
-            if collapsed.contains(group) { collapsed.remove(group) } else { collapsed.insert(group) }
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: collapsed.contains(group) ? "chevron.right" : "chevron.down")
-                    .font(.system(size: 9, weight: .semibold)).foregroundStyle(muted)
-                let layout = stacked ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-                layout {
-                    Text(group.title).font(.headline).foregroundStyle(group == .overdue ? coral : ink)
-                    Text(count == 1 ? "1 task" : "\(count) tasks").font(.caption).foregroundStyle(muted)
-                }
-            }.padding(.vertical, 6).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityValue(collapsed.contains(group) ? "Collapsed" : "Expanded")
-    }
-
-    private var revealID: UUID? {
-        guard planner.lastCreatedTaskID == planner.selection, let item = planner.selected, planner.matches(item, planner.search) else { return nil }
-        return item.id
     }
 }

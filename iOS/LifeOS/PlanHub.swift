@@ -2,13 +2,15 @@ import SwiftUI
 import UserNotifications
 
 extension Journal {
+  func minutes(for task: WorkspaceTask) -> Int {
+    max(1, min(1440, task.estimatedMinutes ?? 25))
+  }
+  func orderValue(_ task: WorkspaceTask) -> Double {
+    TaskOrder.value(rank: task.boardRank, created: task.created,
+                    legacyIndex: data.taskOrder?.firstIndex(of: task.id.lastPathComponent))
+  }
   func ordered(_ tasks: [WorkspaceTask]) -> [WorkspaceTask] {
-    let order = data.taskOrder ?? []
-    return tasks.enumerated().sorted {
-      (order.firstIndex(of: $0.element.id.lastPathComponent) ?? Int.max, $0.offset) < (
-        order.firstIndex(of: $1.element.id.lastPathComponent) ?? Int.max, $1.offset
-      )
-    }.map(\.element)
+    tasks.sorted { (orderValue($0), $0.id.lastPathComponent) < (orderValue($1), $1.id.lastPathComponent) }
   }
 }
 struct FocusPanel: View {
@@ -19,50 +21,65 @@ struct FocusPanel: View {
   var body: some View {
     let tasks = journal.ordered(board.today(on: .now))
     if let clock = journal.data.focusTimer {
+      let total = max(1, clock.duration)
       TimelineView(.periodic(from: .now, by: 1)) { tick in
         let remaining = Int(ceil(clock.seconds(tick.date)))
-        focusCard(remaining == 0 ? "Focus complete" : clock.started == nil ? "Focus paused" : "In focus", title: clock.title) {
-          Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
-            .font(.system(.largeTitle, design: .monospaced).weight(.medium))
-            .foregroundStyle(Ink.heroAccent).monospacedDigit()
-            .accessibilityLabel("\(remaining / 60) minutes, \(remaining % 60) seconds remaining")
+        focusCard(remaining == 0 ? "Focus complete" : clock.started == nil ? "Focus paused" : "In focus", title: clock.title, remainingCount: tasks.filter { $0.id.lastPathComponent != clock.key }.count) {
+          HStack(spacing: 16) {
+            RingGauge(progress: Double(remaining) / total, tint: Ink.heroAccent, track: Color.white.opacity(0.14), lineWidth: 6) {
+              Image(systemName: clock.started == nil ? "pause.fill" : "flame.fill")
+                .font(.subheadline)
+                .foregroundStyle(Ink.heroAccent)
+            }
+            .frame(width: 54, height: 54)
+            Text(Duration.seconds(remaining).formatted(.time(pattern: remaining >= 3600 ? .hourMinuteSecond : .minuteSecond(padMinuteToLength: 2))))
+              .font(.system(.largeTitle, design: .monospaced).weight(.medium))
+              .foregroundStyle(Ink.heroAccent).monospacedDigit()
+              .accessibilityLabel(Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)) + " remaining")
+          }
           ViewThatFits(in: .horizontal) {
             HStack(spacing: 9) { timerControls(clock, remaining: remaining, tasks: tasks) }.fixedSize()
             VStack(alignment: .leading, spacing: 4) { timerControls(clock, remaining: remaining, tasks: tasks) }
           }
         }
       }
-    } else if let task = tasks.first {
+    } else if let task = tasks.first(where: { !$0.waiting }) {
       let key = task.id.lastPathComponent
-      let minutes = journal.data.estimates?[key] ?? 25
-      focusCard("Next focus", title: task.title) {
+      let minutes = journal.minutes(for: task)
+      focusCard("Next focus", title: task.title, remainingCount: max(0, tasks.count - 1)) {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
         layout {
           Button {
             journal.change {
-              $0.focusTimer = TaskClock(key: key, title: task.title, remaining: Double(minutes * 60), started: .now)
+              $0.startFocus(key: key, title: task.title, minutes: minutes)
             }
           } label: {
             Label("Start focus", systemImage: "play.fill")
           }.buttonStyle(FocusActionStyle())
-          Text("\(minutes) min").font(.subheadline.monospacedDigit()).foregroundStyle(Ink.onHero)
+          Text("\(ActivityStore.duration(Double(minutes))) timebox").font(.subheadline.monospacedDigit()).foregroundStyle(Ink.onHero.opacity(0.8))
         }
       }
     }
   }
 
-  private func focusCard<Content: View>(_ status: String, title: String, @ViewBuilder content: () -> Content) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
+  private func focusCard<Content: View>(_ status: String, title: String, remainingCount: Int = 0, @ViewBuilder content: () -> Content) -> some View {
+    let recap = journal.focusMinutesToday()
+    return VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 7) {
         Image(systemName: "timer").accessibilityHidden(true)
         Kicker(status)
+        Spacer()
+        if recap.sessions > 0 {
+          StatusPill(text: "\(ActivityStore.duration(recap.minutes)) today", icon: "checkmark.circle.fill", tint: Ink.heroAccent, background: Color.white.opacity(0.12))
+        }
+        if remainingCount > 0 {
+          StatusPill(text: "+\(remainingCount) queued", tint: Ink.heroAccent, background: Color.white.opacity(0.12))
+        }
       }.font(.subheadline).foregroundStyle(Ink.heroAccent)
       Text(title).font(.system(.title, design: .serif).weight(.medium))
         .accessibilityAddTraits(.isHeader)
       content()
-    }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-      .foregroundStyle(Ink.onHero)
-      .background(Ink.hero, in: RoundedRectangle(cornerRadius: 18))
+    }.heroSurface(cornerRadius: 20)
   }
 
   @ViewBuilder private func timerControls(_ clock: TaskClock, remaining: Int, tasks: [WorkspaceTask]) -> some View {
@@ -78,13 +95,13 @@ struct FocusPanel: View {
       Button("Finish task") {
         Task {
           await board.update(task, .complete(true))
-          if board.tasks.first(where: { $0.id == task.id })?.completed == true {
-            journal.change { $0.focusTimer = nil }
+          if let updated = board.tasks.first(where: { $0.id == task.id }), updated.completed {
+            journal.finishFocus(for: clock.key, at: updated.completedAt ?? .now)
           }
         }
       }.buttonStyle(FocusActionStyle()).disabled(!task.writable || board.busy)
     }
-    Button("End timer") { journal.change { $0.focusTimer = nil } }
+    Button("End timer") { journal.finishFocus(for: clock.key) }
       .buttonStyle(.plain).font(.subheadline.weight(.medium)).frame(minHeight: 44)
   }
 }
@@ -105,14 +122,16 @@ struct PlanHub: View {
   @EnvironmentObject var health: ActivityStore
   @Environment(\.dynamicTypeSize) private var typeSize
   @Binding var section: String
+  let openShield: () -> Void
   @State var day = Calendar.current.startOfDay(for: .now)
   @State private var alerts = false
   @State private var adding = false
   @State private var chosen: PlanBlock?
   private let cal = Calendar.current
 
-  init(section: Binding<String>, day: Date = Calendar.current.startOfDay(for: .now)) {
+  init(section: Binding<String>, day: Date = Calendar.current.startOfDay(for: .now), openShield: @escaping () -> Void) {
     _section = section
+    self.openShield = openShield
     _day = State(initialValue: day)
   }
 
@@ -125,15 +144,14 @@ struct PlanHub: View {
             Image(systemName: "bell").frame(width: 44, height: 44).background(Ink.raised, in: Circle())
           }.buttonStyle(.plain).accessibilityLabel("Reminders")
         }
-        Picker("Plan section", selection: $section) {
-          Text("Calendar").tag("Calendar")
-          Text("Focus queue").tag("Focus")
-          Text("Tasks").tag("Tasks")
-        }.pickerStyle(.segmented)
+        PillSegmentedBar(
+          title: "Plan section", options: [("Calendar", "Calendar"), ("Focus queue", "Focus"), ("Tasks", "Tasks")],
+          selection: $section
+        )
       }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8).frame(maxWidth: 620)
 
       if section == "Tasks" {
-        MobileTaskBoard()
+        MobileTaskBoard(openShield: openShield)
       } else {
         ScrollView {
           VStack(alignment: .leading, spacing: 20) {
@@ -144,7 +162,7 @@ struct PlanHub: View {
               dayDetail
             }
           }.pageStyle()
-        }
+        }.id(section)
       }
     }.background(Ink.paper).foregroundStyle(Ink.text)
       .sheet(isPresented: $alerts) { ReminderView() }
@@ -173,26 +191,42 @@ struct PlanHub: View {
           if index > 0 { Divider().padding(.vertical, 10) }
           MobileTaskRow(task: task)
           HStack(spacing: 12) {
-            let key = task.id.lastPathComponent
             Stepper(value: Binding(
-              get: { journal.data.estimates?[key] ?? 25 },
-              set: { minutes in journal.change { data in
-                var estimates = data.estimates ?? [:]
-                estimates[key] = minutes
-                data.estimates = estimates
-              } }), in: 5...180, step: 5) {
-                Text("\(journal.data.estimates?[key] ?? 25) min").font(.subheadline.monospacedDigit())
-              }.accessibilityLabel("Focus estimate for " + task.title)
-            if index > 0 {
+              get: { journal.minutes(for: task) },
+              set: { minutes in Task { await board.update(task, .estimate(minutes)) } }),
+              in: 5...max(180, journal.minutes(for: task)), step: 5) {
+                Text(ActivityStore.duration(Double(journal.minutes(for: task)))).font(.subheadline.monospacedDigit())
+              }.accessibilityLabel("Focus estimate for " + task.title).disabled(board.busy || !task.writable)
+            if index > 0 && task.writable {
               Button {
-                var order = tasks.map { $0.id.lastPathComponent }
-                order.swapAt(index, index - 1)
-                journal.change { $0.taskOrder = order }
+                let prior = index > 1 ? journal.orderValue(tasks[index - 2]) : nil
+                let rank = TaskOrder.before(journal.orderValue(tasks[index - 1]), after: prior)
+                Task { await board.update(task, .rank(rank)) }
               } label: {
                 Image(systemName: "arrow.up").frame(width: 44, height: 44)
-              }.accessibilityLabel("Move up")
+              }.accessibilityLabel("Move up").disabled(board.busy)
             }
           }.foregroundStyle(Ink.muted)
+        }
+      }.panel()
+    }
+    let recap = journal.focusMinutesToday()
+    let todayLog = (journal.data.focusLog ?? []).filter { cal.isDateInToday($0.completedAt) }
+    if recap.sessions > 0 {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack {
+          Text("Focused today").font(.system(.title3, design: .serif).weight(.medium))
+          Spacer()
+          StatusPill(text: "\(recap.sessions) \(recap.sessions == 1 ? "session" : "sessions") · \(ActivityStore.duration(recap.minutes))", icon: "flame.fill", tint: Ink.signal)
+        }
+        ForEach(todayLog.prefix(5)) { item in
+          Divider()
+          HStack {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.forest)
+            Text(item.title).font(.subheadline).lineLimit(1)
+            Spacer()
+            Text(ActivityStore.duration(item.minutes)).font(.caption.monospacedDigit()).foregroundStyle(Ink.muted)
+          }
         }
       }.panel()
     }
@@ -291,8 +325,7 @@ struct PlanHub: View {
     let workouts = health.workouts.filter { cal.isDate($0.date, inSameDayAs: day) && !matched.contains($0.id) }
     let entries = journal.entries(on: day)
     let tasks = board.tasks.filter { task in
-      task.date.map { cal.isDate($0, inSameDayAs: day) } == true || task.completedAt.map { cal.isDate($0, inSameDayAs: day) } == true
-        || (cal.isDateInToday(day) && !task.completed && task.lane(on: day) == .today)
+      task.onAgenda(day) || task.completedAt.map { cal.isDate($0, inSameDayAs: day) } == true
     }
     VStack(alignment: .leading, spacing: 4) {
       Kicker("Daily agenda").foregroundStyle(Ink.signal)
@@ -311,7 +344,7 @@ struct PlanHub: View {
       VStack(alignment: .leading, spacing: 10) {
         Kicker("Recorded workouts").foregroundStyle(Ink.muted)
         ForEach(workouts) { workout in
-          Label("\(workout.name) · \(workout.minutes.whole) min", systemImage: workout.sport?.symbol ?? "figure.walk")
+          Label("\(workout.name) · \(ActivityStore.duration(workout.minutes))", systemImage: workout.sport?.symbol ?? "figure.walk")
             .font(.subheadline)
         }
       }.panel()
@@ -325,12 +358,12 @@ struct PlanHub: View {
             VStack(alignment: .leading, spacing: 3) {
               Label(meal.rawValue, systemImage: meal.icon).font(.subheadline.weight(.semibold))
               Text(foods.map { $0.food.name }.joined(separator: ", ")).font(.subheadline)
-              if foods.allSatisfy(\.unknownEnergy) {
-                Text("Calories unknown").font(.caption).foregroundStyle(Ink.muted)
-              } else {
-                let energy = foods.reduce(0) { $0 + $1.energy }
-                Text("\(energy.whole) \(foods.contains(where: \.unknownEnergy) ? "known calories" : "calories")")
+              let energy = LoggedEnergy(foods)
+              if let calories = energy.calories {
+                Text("\(calories.whole) \(energy.isPartial ? "known calories" : "calories")")
                   .font(.caption).foregroundStyle(Ink.muted)
+              } else {
+                Text("Calories unknown").font(.caption).foregroundStyle(Ink.muted)
               }
             }
           }
@@ -381,7 +414,7 @@ struct ReminderView: View {
         Section("Tasks and training") {
           Text("Due tasks use their scheduled time. All-day tasks are due at 9 am.")
           Stepper(
-            "Session alert · \(value.lead) min before", value: $value.lead, in: 0...120, step: 5)
+            value.lead == 0 ? "Alert at session start" : "Alert \(ActivityStore.duration(Double(value.lead))) before session", value: $value.lead, in: 0...120, step: 5)
         }
         Section("Quiet hours") {
           hour("From", $value.quietStart)

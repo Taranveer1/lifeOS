@@ -50,10 +50,16 @@ struct CalendarPlacement: Identifiable {
 struct CalendarPage: View {
     @EnvironmentObject var planner: Planner
     var singleDay = false
+    var boardSpan: Binding<Int>?
+    var boardItems: [Item]?
     @AppStorage("calendar.span") private var calendarSpan = 3
-    private var span: Int { singleDay ? 1 : calendarSpan }
+    private var span: Int { boardSpan?.wrappedValue ?? (singleDay ? 1 : calendarSpan) }
     @State private var preview: Date?
-    private let cal = Calendar.current
+    private var cal: Calendar {
+        var calendar = Calendar.current
+        if boardSpan != nil { calendar.firstWeekday = 2 }
+        return calendar
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if singleDay && planner.visible.isEmpty && cal.isDateInToday(planner.day),
@@ -66,7 +72,7 @@ struct CalendarPage: View {
     private func dates(from start: Date, count: Int) -> [Date] {
         (0..<count).map { cal.date(byAdding: .day, value: $0, to: start)! }
     }
-    private func entries(_ day: Date) -> [Item] { planner.active.filter { $0.isOnAgenda(on: day) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
+    private func entries(_ day: Date) -> [Item] { (boardItems ?? planner.active).filter { $0.isOnAgenda(on: day) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
     private func allDayEntries(on day: Date) -> [Item] {
         entries(day).filter { $0.allDay || !$0.happens(on: day) }
     }
@@ -78,7 +84,9 @@ struct CalendarPage: View {
                 ForEach(dates(from: start, count: 7), id: \.self) { d in Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.caption).foregroundStyle(muted) }
                 ForEach(dates(from: start, count: 42), id: \.self) { d in
                     VStack(alignment: .leading, spacing: 3) {
-                        Button { planner.day = d; planner.navigate(.calendar); calendarSpan = 2 } label: {
+                        Button { planner.day = d
+                            if let boardSpan { boardSpan.wrappedValue = 1 }
+                            else { planner.navigate(.calendar); calendarSpan = 2 } } label: {
                             Text(d.formatted(.dateTime.day())).font(.caption.weight(.semibold)).monospacedDigit()
                                 .foregroundStyle(cal.isDateInToday(d) ? .white : ink)
                                 .frame(width: 23, height: 23).background(cal.isDateInToday(d) ? coral : .clear, in: Circle())
@@ -150,7 +158,8 @@ struct CalendarPage: View {
                     ForEach(0..<24) { hour in
                         Rectangle().fill(Color.clear).border(.gray.opacity(0.09), width: 0.5).frame(height: 46)
                             .contentShape(Rectangle()).onTapGesture(count: 2) {
-                                planner.new(.event, date: cal.date(bySettingHour: hour, minute: 0, second: 0, of: day))
+                                planner.new(boardItems == nil ? .event : .task, date: cal.date(bySettingHour: hour, minute: 0, second: 0, of: day))
+                                if boardItems != nil { planner.editor?.item.folder = planner.boardList ?? "" }
                             }
                     }
                 }
@@ -172,7 +181,7 @@ struct CalendarPage: View {
                     RoundedRectangle(cornerRadius: 5).fill(coral.opacity(0.18))
                         .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(coral) }
                         .overlay(alignment: .topLeading) {
-                            Text(preview.formatted(date: .omitted, time: .shortened) + " · " + String(duration) + " min")
+                            Text(preview.formatted(date: .omitted, time: .shortened) + " · " + plannerDuration(minutes: duration))
                                 .font(.caption2.bold()).padding(.horizontal, 4)
                         }.frame(height: max(14, CGFloat(duration) / 60 * 46))
                         .offset(y: CGFloat(minute) / 60 * 46).allowsHitTesting(false)

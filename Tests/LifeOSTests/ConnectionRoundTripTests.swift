@@ -13,9 +13,44 @@ private final class PlannerConnectorFixture: URLProtocol {
         let host = url.host ?? ""
         let path = url.path
         let authorization = request.value(forHTTPHeaderField: "Authorization")
-        XCTAssertEqual(authorization, host == "api.linear.app" ? "test" : "Bearer test")
-        var payload: [String: Any] = [:]
+        let expected = host == "api.trello.com" ? "OAuth oauth_consumer_key=\"test\", oauth_token=\"test\"" :
+            ["api.linear.app", "api.clickup.com"].contains(host) ? "test" : "Bearer test"
+        XCTAssertEqual(authorization, expected)
+        var payload: Any = [String: Any]()
         switch (host, method, path) {
+        case ("graph.microsoft.com", "GET", "/v1.0/me/todo/lists/work/tasks"):
+            payload = ["value": [["id": "a", "title": "Graph task", "status": "notStarted"]]]
+        case ("graph.microsoft.com", "PATCH", "/v1.0/me/todo/lists/work/tasks/a"):
+            XCTAssertEqual(Self.body(of: request)["status"] as? String, "completed")
+        case ("graph.microsoft.com", "GET", "/v1.0/me/calendars/work/calendarView"):
+            payload = ["value": [["id": "b", "subject": "Trip", "isAllDay": true,
+                                  "start": ["dateTime": "2026-11-30T00:00:00", "timeZone": "UTC"],
+                                  "end": ["dateTime": "2026-12-01T00:00:00", "timeZone": "UTC"]]]]
+        case ("graph.microsoft.com", "PATCH", "/v1.0/me/calendars/work/events/b"):
+            XCTAssertEqual(Self.body(of: request)["subject"] as? String, "Trip updated")
+        case ("api.trello.com", "GET", "/1/boards/abc/cards/open"):
+            payload = [["id": "card", "name": "Draft", "dueComplete": false]]
+        case ("api.trello.com", "PUT", "/1/cards/card"):
+            XCTAssertEqual(Self.body(of: request)["dueComplete"] as? Bool, true)
+        case ("tasks.googleapis.com", "GET", "/tasks/v1/lists/@default/tasks"):
+            payload = ["items": [["id": "abc", "title": "Google task", "status": "needsAction"]]]
+        case ("tasks.googleapis.com", "PATCH", "/tasks/v1/lists/@default/tasks/abc"):
+            XCTAssertEqual(Self.body(of: request)["status"] as? String, "completed")
+        case ("api.github.com", "GET", "/repos/demo/planner/issues"):
+            payload = [["id": 51, "number": 3, "title": "Issue", "state": "open"],
+                       ["id": 52, "number": 4, "title": "Excluded PR", "pull_request": [:]]]
+        case ("api.github.com", "PATCH", "/repos/demo/planner/issues/3"):
+            XCTAssertEqual(Self.body(of: request)["state"] as? String, "closed")
+        case ("app.asana.com", "GET", "/api/1.0/projects/42/tasks"):
+            payload = ["data": [["gid": "abc", "name": "Asana task", "completed": false]]]
+        case ("app.asana.com", "PUT", "/api/1.0/tasks/abc"):
+            XCTAssertEqual((Self.body(of: request)["data"] as? [String: Bool])?["completed"], true)
+        case ("api.clickup.com", "GET", "/api/v2/list/42/task"):
+            payload = ["tasks": [["name": "ClickUp task", "id": "abc", "status": ["type": "open"]]]]
+        case ("api.clickup.com", "GET", "/api/v2/list/42"):
+            payload = ["statuses": [["type": "closed", "status": "Shipped"]]]
+        case ("api.clickup.com", "PUT", "/api/v2/task/abc"):
+            XCTAssertEqual(Self.body(of: request)["status"] as? String, "Shipped")
         case ("www.googleapis.com", "GET", "/calendar/v3/users/me/calendarList"):
             payload = ["items": [["id": "calendar", "primary": true, "accessRole": "writer"]]]
         case ("www.googleapis.com", "GET", "/calendar/v3/calendars/calendar/events"):
@@ -81,8 +116,8 @@ final class ConnectionRoundTripTests: XCTestCase {
         config.protocolClasses = [PlannerConnectorFixture.self]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        let client = ConnectorClient(session: session, credential: { _ in "test" }, googleHeaders: { ["Authorization": "Bearer test"] })
-        for (service, scope) in [(Connector.google, "primary"), (.todoist, ""), (.linear, ""), (.ticktick, "project"), (.notion, "source")] {
+        let client = ConnectorClient(session: session, credential: { _ in "test" }, googleHeaders: { ["Authorization": "Bearer test"] }, googleTaskHeaders: { ["Authorization": "Bearer test"] }, microsoftHeaders: { _ in ["Authorization": "Bearer test"] })
+        for (service, scope) in [(Connector.google, "primary"), (.todoist, ""), (.linear, ""), (.ticktick, "project"), (.notion, "source"), (.github, "demo/planner"), (.asana, "42"), (.clickup, "42"), (.googleTasks, "@default"), (.trello, "abc"), (.msTasks, "work"), (.msCalendar, "work")] {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: folder) }
             let planner = Planner(demo: true, directory: folder, examples: false)
@@ -91,7 +126,7 @@ final class ConnectionRoundTripTests: XCTestCase {
             XCTAssertEqual(count, 1, service.rawValue)
             let original = try XCTUnwrap(planner.active.first)
             var edited = original
-            if service == .google { XCTAssertTrue(edited.allDay); edited.title += " updated" }
+            if service == .google || service == .msCalendar { XCTAssertTrue(edited.allDay); edited.title += " updated" }
             else { edited.completed = true }
             if service == .todoist {
                 XCTAssertTrue(edited.allDay)

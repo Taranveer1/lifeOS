@@ -46,19 +46,19 @@ struct HealthMetric: Identifiable {
       unit: .secondUnit(with: .milli), suffix: "ms"),
     HealthMetric(
       id: "Breathing rate", type: .respiratoryRate, unit: .count().unitDivided(by: .minute()),
-      suffix: "/min"),
+      suffix: "breaths/min"),
     HealthMetric(
       id: "Cardio fitness", type: .vo2Max, unit: HKUnit(from: "ml/kg*min"), suffix: "mL/kg/min"),
     HealthMetric(id: "Weight", type: .bodyMass, unit: .gramUnit(with: .kilo), suffix: "kg"),
     HealthMetric(id: "Body fat", type: .bodyFatPercentage, unit: .percent(), suffix: "%"),
     HealthMetric(id: "Steps", type: .stepCount, unit: .count(), suffix: "steps", total: true),
     HealthMetric(
-      id: "Active energy", type: .activeEnergyBurned, unit: .kilocalorie(), suffix: "calories",
+      id: "Active energy", type: .activeEnergyBurned, unit: .kilocalorie(), suffix: "kcal",
       total: true),
     HealthMetric(
       id: "Exercise", type: .appleExerciseTime, unit: .minute(), suffix: "min", total: true),
     HealthMetric(
-      id: "Dietary energy", type: .dietaryEnergyConsumed, unit: .kilocalorie(), suffix: "calories",
+      id: "Dietary energy", type: .dietaryEnergyConsumed, unit: .kilocalorie(), suffix: "kcal",
       total: true),
     HealthMetric(
       id: "Dietary protein", type: .dietaryProtein, unit: .gram(), suffix: "g", total: true),
@@ -69,7 +69,33 @@ struct HealthMetric: Identifiable {
   ]
   static let sleep = ["Sleep duration", "REM sleep", "Deep sleep", "Core sleep"]
   static var names: [String] { sleep + ["Overnight HRV"] + all.map(\.id) }
-  static func unit(_ name: String) -> String { if name == "Overnight HRV" { return "ms" }; return all.first { $0.id == name }?.suffix ?? "min" }
+  static func periodName(for metric: String, count: Int) -> String {
+    let period = sleep.contains(metric) || metric == "Overnight HRV" ? "night" : "day"
+    return count == 1 ? period : period + "s"
+  }
+  static func unit(_ name: String, pounds: Bool = false) -> String {
+    if sleep.contains(name) { return "h" }
+    if name == "Weight" && pounds { return "lb" }
+    if name == "Overnight HRV" { return "ms" }
+    return all.first { $0.id == name }?.suffix ?? ""
+  }
+
+  static func chartValue(_ value: Double, for name: String, pounds: Bool = false) -> Double {
+    if sleep.contains(name) { return value / 60 }
+    if name == "Weight" && pounds {
+      return Measurement(value: value, unit: UnitMass.kilograms).converted(to: .pounds).value
+    }
+    return value
+  }
+
+  static func formatted(_ value: Double, for name: String, pounds: Bool = false) -> String {
+    if sleep.contains(name) || name == "Exercise" { return ActivityStore.duration(value) }
+    let value = chartValue(value, for: name, pounds: pounds)
+    if name == "Body fat" { return "\(value.amount)%" }
+    let suffix = unit(name, pounds: pounds)
+    let number = ["Steps", "Active energy", "Dietary energy"].contains(name) ? value.whole : value.amount
+    return suffix.isEmpty ? number : "\(number) \(suffix)"
+  }
 }
 
 extension ActivityStore {
@@ -160,18 +186,20 @@ extension ActivityStore {
     }
     return result
   }
-  func comparison(_ name: String) -> String? {
-    guard let rows = trends[name], let latest = rows.last,
-      Calendar.current.isDateInToday(latest.date)
-    else { return nil }
+  static func comparison(_ name: String, rows: [DailyReading], pounds: Bool = false) -> String? {
+    guard let latest = rows.last else { return nil }
     let prior = rows.dropLast().filter {
       $0.date >= Calendar.current.date(byAdding: .day, value: -28, to: latest.date)!
     }
     guard prior.count >= 7 else { return nil }
     let avg = prior.map(\.value).reduce(0, +) / Double(prior.count)
     let delta = latest.value - avg
-    return
-      "\(name): \(latest.value.amount) \(HealthMetric.unit(name)), \(abs(delta).amount) \(delta >= 0 ? "above" : "below") your \(prior.count)-day average."
+    let unit = name == "Body fat" ? "\(abs(delta).amount) percentage points" : HealthMetric.formatted(abs(delta), for: name, pounds: pounds)
+    let baseline = "the average of the previous \(prior.count) recorded \(HealthMetric.periodName(for: name, count: prior.count))"
+    if HealthMetric.formatted(latest.value, for: name, pounds: pounds) == HealthMetric.formatted(avg, for: name, pounds: pounds) {
+      return "Matches \(baseline)."
+    }
+    return "\(unit) \(delta > 0 ? "above" : "below") \(baseline)."
   }
   var restingDelta: Double? {
     guard let rows = trends["Resting heart rate"], let last = rows.last,
@@ -189,13 +217,14 @@ extension ActivityStore {
     let mean = values.reduce(0, +) / Double(values.count)
     let spread = sqrt(values.reduce(0) { $0 + pow($1 - mean, 2) } / Double(values.count))
     return
-      "Sleep duration varied by about \(spread.whole) min across \(values.count) recorded nights this week (standard deviation)."
+      "Sleep duration varied by about \(Self.duration(spread)) across \(values.count) recorded nights this week (standard deviation)."
   }
 }
 
 struct TrendsView: View {
   @EnvironmentObject var health: ActivityStore
   @EnvironmentObject var journal: Journal
+  @AppStorage("SavorWeightUnit") private var pounds = false
   private func readings() -> [DailyReading] {
     let shared = health.trends[metric] ?? []
     var values = Dictionary(shared.map { ($0.date,$0.value) },uniquingKeysWith:{ _,new in new })
@@ -216,44 +245,42 @@ struct TrendsView: View {
   }
   @State private var metric = "Sleep duration"
   @State private var days = 30
-  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let cutoff = Calendar.current.date(
       byAdding: .day, value: 1 - days, to: Calendar.current.startOfDay(for: .now))!
-    let points = readings().filter { $0.date >= cutoff && $0.date <= .now }
+    let history = readings().filter { $0.date <= .now }
+    let points = history.filter { $0.date >= cutoff }
     VStack(alignment: .leading, spacing: 14) {
       Text("Health trends").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
       VStack(alignment: .leading, spacing: 14) {
         Picker("Measurement", selection: $metric) {
           ForEach(HealthMetric.names, id: \.self) { Text($0) }
         }.pickerStyle(.menu)
-        if let last = points.last {
-          Text("\(last.value.amount) \(HealthMetric.unit(metric))")
-            .font(.system(.largeTitle, design: .serif).weight(.medium)).monospacedDigit()
-          DailyTrace(points: points, name: metric, tint: Ink.signal)
-            .chartXScale(domain: cutoff...Date.now).frame(height: 140)
-          Text("\(points.count) days recorded · Latest \(last.date.formatted(date: .abbreviated, time: .omitted))")
+        if metric.hasPrefix("Dietary ") {
+          Text("Apple Health takes priority. Complete journal totals fill days without a Health reading.")
             .font(.caption).foregroundStyle(Ink.muted)
-          if let detail = health.comparison(metric) { Text(detail).font(.footnote) }
+        }
+        if let last = points.last {
+          Text(HealthMetric.formatted(last.value, for: metric, pounds: pounds))
+            .font(.system(.largeTitle, design: .serif).weight(.medium)).monospacedDigit()
+          let unit = HealthMetric.unit(metric, pounds: pounds)
+          let plotted = points.map { DailyReading(date: $0.date, value: HealthMetric.chartValue($0.value, for: metric, pounds: pounds)) }
+          DailyTrace(points: plotted, name: "\(metric) (\(unit))", tint: Ink.signal)
+            .chartYAxisLabel(HealthMetric.sleep.contains(metric) ? "Hours" : unit)
+            .chartXScale(domain: cutoff...Date.now).frame(height: 140)
+          Text("\(points.count) \(HealthMetric.periodName(for: metric, count: points.count)) recorded · Latest \(last.date.formatted(date: .abbreviated, time: .omitted))")
+            .font(.caption).foregroundStyle(Ink.muted)
+          if let detail = ActivityStore.comparison(metric, rows: history, pounds: pounds) { Text(detail).font(.footnote) }
         } else {
           Text("No \(metric.lowercased()) readings in the last \(days) days.")
             .font(.subheadline).foregroundStyle(Ink.muted)
         }
-        if typeSize.isAccessibilitySize {
-          rangePicker.pickerStyle(.menu)
-        } else {
-          rangePicker.pickerStyle(.segmented)
-        }
+        PillSegmentedBar(title: "Trend range", options: [7, 30, 90, 365].map { ("\($0) days", $0) }, selection: $days)
       }.panel()
     }
   }
 
-  private var rangePicker: some View {
-    Picker("Trend range", selection: $days) {
-      ForEach([7, 30, 90, 365], id: \.self) { Text("\($0) days").tag($0) }
-    }
-  }
 }
 
 struct HealthSharingAccess: View {

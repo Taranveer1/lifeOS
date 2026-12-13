@@ -48,8 +48,8 @@ struct UsageScene: DeviceActivityReportScene {
 struct UsageView: View {
     let data: UsageData
     func time(_ seconds: TimeInterval) -> String {
-        let minutes = Int(seconds / 60)
-        return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+        if seconds > 0 && seconds < 60 { return "<1 min" }
+        return Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
     var body: some View {
         if data.days.isEmpty {
@@ -63,10 +63,12 @@ struct UsageView: View {
                         Text("\(data.pickups) pickups").font(.subheadline)
                     }
                     if data.days.count > 1 {
+                        let inHours = (data.days.values.max() ?? 0) >= 3600
+                        let unit = inHours ? "Hours" : "Minutes"
                         Chart(data.days.keys.sorted(), id: \.self) { day in
-                            BarMark(x: .value("Day", day, unit: .day), y: .value("Minutes", (data.days[day] ?? 0) / 60))
+                            BarMark(x: .value("Day", day, unit: .day), y: .value(unit, (data.days[day] ?? 0) / (inHours ? 3600 : 60)))
                                 .foregroundStyle(.teal).cornerRadius(3)
-                        }.frame(height: 78)
+                        }.chartYAxisLabel(unit).frame(height: 90)
                     }
                     ForEach(data.apps.keys.sorted { data.apps[$0]! > data.apps[$1]! }, id: \.self) { token in
                         HStack {

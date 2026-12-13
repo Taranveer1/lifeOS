@@ -19,17 +19,23 @@ extension PlanBlock {
   }
 }
 extension ActivityStore {
-  func trainingIntensity() -> (measured: Int, elevated: Int) {
-    let cutoff = Calendar.current.date(byAdding: .day, value: -28, to: .now)!
+  func trainingIntensity(from cutoff: Date, to end: Date) -> (measured: Int, elevated: Int) {
+    let calendar = Calendar.current
     var used = Set<Int>()
     var hard = Set<Int>()
-    for w in workouts where w.date >= cutoff && [.swim, .bike, .run].contains(w.sport) {
-      let day = Calendar.current.startOfDay(for: w.date)
-      let start = Int(w.date.timeIntervalSince1970 / 60)
-      let end = start + min(1440, max(0, Int(w.minutes.rounded(.up))))
-      let measured = (pulseMinutes[day] ?? []).filter { (start..<end).contains($0) }
-      used.formUnion(measured)
-      hard.formUnion(measured.intersection(elevatedMinutes[day] ?? []))
+    for w in workouts where w.date < end && [.swim, .bike, .run].contains(w.sport) {
+      let start = max(w.date, cutoff)
+      let finish = min(w.date.addingTimeInterval(w.minutes * 60), end)
+      guard start < finish else { continue }
+      let bins = Int(floor(start.timeIntervalSince1970 / 60))..<Int(ceil(finish.timeIntervalSince1970 / 60))
+      var day = calendar.startOfDay(for: start)
+      while day < finish {
+        let measured = (pulseMinutes[day] ?? []).filter { bins.contains($0) }
+        used.formUnion(measured)
+        hard.formUnion(measured.intersection(elevatedMinutes[day] ?? []))
+        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+        day = next
+      }
     }
     return (used.count, hard.count)
   }
@@ -132,7 +138,7 @@ extension RaceProfile {
           title: "\(phase) · \(name) \(sport.rawValue.lowercased())", sport: sport, start: time,
           minutes: minutes,
           detail:
-            "\(session)\n\n\(reason) Starting volume: \(baseline) min/week of \(sport.rawValue.lowercased()).",
+            "\(session)\n\n\(reason) Starting volume: \(ActivityStore.duration(Double(baseline))) per week of \(sport.rawValue.lowercased()).",
           qualityMinutes: work * 2))
     }
     return blocks
@@ -198,11 +204,11 @@ extension RaceProfile {
       default: run = minutes
       }
       messages.append(
-        "\(sport.rawValue) · \(minutes) min/week from \(recorded.count) sessions\(missed ? ", reduced after time away" : "")"
+        "\(sport.rawValue) · \(ActivityStore.duration(Double(minutes))) per week from \(recorded.count) sessions\(missed ? ", reduced after time away" : "")"
       )
     }
     return messages.isEmpty
-      ? "Enter your recent weekly minutes. Week one establishes a baseline."
+      ? "Enter your recent weekly training time. Week one establishes a baseline."
       : messages.joined(separator: "\n")
   }
 }
@@ -215,22 +221,24 @@ struct FuelPlanView: View {
   @State private var height = ""
   @AppStorage("fuel.adult") private var adult = false
   var body: some View {
-    let advice = FuelAdvice(data: journal.data, weights: health.trends["Weight"] ?? [], date: .now)
+    let advice = FuelAdvice(data: journal.data, weights: health.trends["Weight"] ?? [], date: .now, pounds: pounds)
+    let goal = try? Double(target, format: .number, lenient: false)
+    let centimeters = try? Double(height, format: .number, lenient: false)
     Form {
       Section("Weight goal") {
         TextField(pounds ? "Goal weight in pounds" : "Goal weight in kilograms", text: $target)
           .keyboardType(.decimalPad)
         TextField("Height in centimeters", text: $height).keyboardType(.decimalPad)
         Button("Save weight goal") {
-          if let n = Double(target), let cm = Double(height) {
+          if let n = goal, let cm = centimeters {
             journal.change {
               $0.weightGoal = pounds ? n / 2.20462 : n
               $0.heightCM = cm
-              $0.fuelTargets = nil
+              $0.fuelTargets = nil; $0.reviewFuelTargets = false
             }
           }
         }.disabled(
-          !(1...1500).contains(Double(target) ?? 0) || !(100...250).contains(Double(height) ?? 0))
+          !(1...1500).contains(goal ?? 0) || !(100...250).contains(centimeters ?? 0))
         Toggle("I am 18 or older", isOn: $adult)
       }
       Section("This week") {
@@ -245,6 +253,7 @@ struct FuelPlanView: View {
         if !advice.days.isEmpty {
           Button("Use these daily goals") {
             journal.change {
+              $0.reviewFuelTargets = false
               $0.fuelTargets = Dictionary(
                 uniqueKeysWithValues: advice.days.map {
                   (PlanningLane.dayKey($0.date), $0.calories)
@@ -256,7 +265,7 @@ struct FuelPlanView: View {
     }.navigationTitle("Training & weight goal").onAppear {
       height = journal.data.heightCM?.amount ?? ""
       target = journal.data.weightGoal.map { (pounds ? $0 * 2.20462 : $0).amount } ?? ""
-    }.onChange(of: adult) { _, enabled in if !enabled { journal.change { $0.fuelTargets = nil } } }
+    }.onChange(of: adult) { _, enabled in if !enabled { journal.change { $0.fuelTargets = nil; $0.reviewFuelTargets = false } } }
   }
 }
 struct FuelAdvice {
@@ -267,7 +276,7 @@ struct FuelAdvice {
   }
   var days = [Day]()
   var reason: String
-  init(data: JournalData, weights: [DailyReading], date: Date) {
+  init(data: JournalData, weights: [DailyReading], date: Date, pounds: Bool = false) {
     let cal = Calendar.current
     let today = cal.startOfDay(for: date)
     // Anchor to the week so everyday fluctuations do not ratchet down the target.
@@ -309,7 +318,7 @@ struct FuelAdvice {
       return
     }
     reason =
-      "Review based on \(complete.count) logged days and two weekly weight medians (\(a.amount) → \(b.amount) kg)."
+      "Review based on \(complete.count) logged days and two weekly weight medians (\(HealthMetric.formatted(a, for: "Weight", pounds: pounds)) → \(HealthMetric.formatted(b, for: "Weight", pounds: pounds)))."
     for offset in 0..<7 {
       let day = cal.date(byAdding: .day, value: offset, to: review)!
       let sessions = (data.blocks ?? []).filter {

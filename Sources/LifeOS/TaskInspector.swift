@@ -128,7 +128,7 @@ struct TaskInspector: View {
                                 do { try planner.setEstimate(minutes, for: item.id) } catch { planner.message = error.localizedDescription }
                             }), compact: true)
                         } else if let minutes = item.estimatedMinutes {
-                            Text(TaskEstimatePicker.durationLabel(minutes))
+                            Text(plannerDuration(minutes: minutes))
                         }
                     }
                 }
@@ -234,7 +234,7 @@ struct TaskInspector: View {
         if item.deleted {
             Button("Restore item") { planner.remove(item) }
         } else if planner.isInInbox(item) {
-            Button("Clear from Inbox") {
+            Button("Remove from backlog") {
                 do { try planner.markInbox(item.id, included: false) } catch { planner.message = error.localizedDescription }
             }.buttonStyle(.link).font(.caption)
         }
@@ -257,89 +257,6 @@ struct TaskInspector: View {
         var next = item
         next.subtasks.append(Subtask(title: title))
         if planner.save(next, original: item, destination: item.apple?.calendarID) { subtask = "" }
-    }
-}
-
-struct TaskBoardCard: View {
-    @EnvironmentObject private var planner: Planner
-    let item: Item
-    @State private var confirmDelete = false
-    var body: some View {
-        HStack(alignment: .top, spacing: 5) {
-            TaskCompletionButton(item: item)
-            VStack(alignment: .leading, spacing: 7) {
-                Text(item.title).font(.system(size: 13, weight: .semibold)).strikethrough(item.completed)
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                TaskBadges(item: item)
-            }.padding(.vertical, 4).contentShape(Rectangle())
-                .onTapGesture(count: 2) { if !item.readOnly && !item.deleted { planner.edit(item) } }
-                .onTapGesture { planner.select(item.id) }
-                .accessibilityAction(named: "Open details") { planner.select(item.id) }
-                .onDrag { planner.dragProvider(item) }
-        }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(paper, in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(planner.selection == item.id ? ink.opacity(0.65) : muted.opacity(0.15)).allowsHitTesting(false) }
-        .contextMenu {
-            if item.deleted { Button("Restore") { planner.remove(item) } }
-            else {
-                Button("Open details") { planner.select(item.id) }
-                if !item.completed {
-                    FocusButton(timer: planner.focus, task: item)
-                    TopBarPinButton(item: item)
-                    Button("Find time…") { planner.findTime(for: item) }
-                    if !item.isOnAgenda(on: .now) { Button("Plan for today") { planner.planForToday(item) } }
-                    else if item.plannedDay == Item.dayKey(.now) && !item.happens(on: .now) { Button("Remove from today") { planner.removeFromToday(item) } }
-                }
-                Button("Edit task…") { planner.edit(item) }.disabled(item.readOnly)
-                Button(item.starred ? "Remove from favorites" : "Add to favorites") {
-                    var next = item; next.starred.toggle()
-                    _ = planner.save(next, original: item, destination: item.apple?.calendarID)
-                }.disabled(item.readOnly)
-                Divider()
-                Button("Move to Trash…", role: .destructive) { confirmDelete = true }.disabled(item.readOnly)
-            }
-        }.confirmationDialog("Move “\(item.title)” to Trash?", isPresented: $confirmDelete) {
-            Button("Move to Trash", role: .destructive) { planner.remove(item) }
-        } message: { Text(item.apple == nil ? "You can restore it from Trash." : "This also removes it from its reminder list.") }
-    }
-}
-
-private struct TaskCompletionButton: View {
-    @EnvironmentObject private var planner: Planner
-    let item: Item
-    var body: some View {
-        Button { planner.toggle(item, selectSaved: false) } label: {
-            ZStack {
-                let shape = RoundedRectangle(cornerRadius: 5)
-                shape.strokeBorder(item.completed ? ink : item.priority > 0 ? coral : muted.opacity(0.55), lineWidth: 1.5)
-                if item.completed { shape.fill(ink); Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(paper) }
-            }.frame(width: 18, height: 18).frame(width: 26, height: 26).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(item.readOnly || item.deleted)
-            .accessibilityLabel((item.completed ? "Reopen " : "Complete ") + item.title)
-    }
-}
-
-private struct TaskBadges: View {
-    let item: Item
-    var body: some View {
-        InspectorWrap(spacing: 5) {
-            if let date = item.date {
-                let day = Calendar.current.isDateInToday(date) ? "Today" : Calendar.current.isDateInTomorrow(date) ? "Tomorrow" : date.formatted(.dateTime.month(.abbreviated).day().year())
-                badge(day + (item.allDay ? "" : " · " + date.formatted(date: .omitted, time: .shortened)), icon: "calendar",
-                      color: !item.completed && date < Calendar.current.startOfDay(for: .now) ? coral : muted)
-            }
-            if item.priority > 0 { badge(item.priority < 5 ? "High" : item.priority == 5 ? "Medium" : "Low", icon: "flag.fill", color: item.priority < 5 ? coral : .orange) }
-            if item.plannedDay == Item.dayKey(.now) && !item.happens(on: .now) && !item.completed { badge("Planned today", icon: "sun.max", color: coral) }
-            if !item.folder.isEmpty { badge(item.folder, icon: "folder", color: tagColor(item.folder)) }
-            if let tag = item.tags.first { badge(tag, icon: "number", color: tagColor(tag)) }
-            if let minutes = item.estimatedMinutes { badge("\(minutes) min", icon: "timer", color: muted) }
-            if item.readOnly { Image(systemName: "lock").font(.caption).foregroundStyle(muted) }
-        }
-    }
-    private func badge(_ label: String, icon: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) { Image(systemName: icon); Text(label).fixedSize(horizontal: false, vertical: true) }
-            .font(.system(size: 10, weight: .semibold)).foregroundStyle(color)
-            .padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.11), in: Capsule())
     }
 }
 

@@ -14,13 +14,27 @@ struct WorkspaceTask: Identifiable {
     let writable: Bool
     let revision: Int
     var allDay: Bool = false
+    var estimatedMinutes: Int?
+    var boardRank: Double?
+    var waiting = false
+
+    func onAgenda(_ day: Date, now: Date = .now) -> Bool {
+        let calendar = Calendar.current
+        return date.map { calendar.isDate($0, inSameDayAs: day) } == true
+            || plannedDay == PlanningLane.dayKey(day)
+            || (calendar.isDate(day, inSameDayAs: now) && lane(on: day) == .today)
+    }
 
     func lane(on day: Date) -> PlanningLane {
         PlanningLane.lane(plannedDay: plannedDay, date: date, placement: placement, on: day)
     }
 }
 
-enum WorkspaceTaskEdit { case complete(Bool), move(PlanningLane), details(String,Date?,Bool), delete }
+enum WorkspaceTaskEdit {
+    case complete(Bool), move(PlanningLane), details(String,Date?,Bool), delete
+    case save(title: String, date: Date?, allDay: Bool, lane: PlanningLane?, estimate: Int?)
+    case estimate(Int), rank(Double)
+}
 enum TaskFileError: LocalizedError {
     case invalidFolder, downloading, changed, readOnly, invalidRecord, emptyTitle
     var errorDescription: String? {
@@ -81,7 +95,10 @@ enum WorkspaceTaskFile {
                                        created: date("created") ?? .distantPast, date: date("date"), plannedDay: record["plannedDay"] as? String,
                                        placement: placement, completed: record["completed"] as? Bool ?? false, completedAt: date("completedAt"),
                                        writable: record["readOnly"] as? Bool != true && record["apple"] == nil && record["remote"] == nil,
-                                       revision: revision, allDay:record["allDay"] as? Bool == true))
+                                       revision: revision, allDay:record["allDay"] as? Bool == true,
+                                       estimatedMinutes: record["estimatedMinutes"] as? Int,
+                                       boardRank: record["boardRank"] as? Double,
+                                       waiting: record["state"] as? String == "Waiting"))
         }
         return Snapshot(rows: tasks, notice: downloading ? TaskFileError.downloading.localizedDescription : nil)
     }
@@ -116,16 +133,34 @@ enum WorkspaceTaskFile {
             var record = try object(at: file)
             guard record["revision"] as? Int == task.revision, record["deleted"] as? Bool != true, record["archivedAt"] == nil,
                   (try file.resourceValues(forKeys: [.ubiquitousItemHasUnresolvedConflictsKey])).ubiquitousItemHasUnresolvedConflicts != true else { throw TaskFileError.changed }
+            func details(_ name: String, _ date: Date?, _ allDay: Bool) throws {
+                let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty else { throw TaskFileError.emptyTitle }
+                record["title"] = title
+                record["date"] = date?.timeIntervalSinceReferenceDate
+                record["allDay"] = date != nil && allDay
+                if date != task.date || allDay != task.allDay {
+                    record["timeZone"] = date != nil && !allDay ? TimeZone.current.identifier : nil
+                    if date == nil { record["repeatRule"] = "none" }
+                }
+            }
             switch edit {
             case .complete(let value):
                 record["completed"] = value
                 record["completedAt"] = value ? now.timeIntervalSinceReferenceDate : nil
             case .details(let name,let date,let allDay):
-                let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
-                guard !title.isEmpty else { throw TaskFileError.emptyTitle }
-                record["title"] = title
-                record["date"] = date?.timeIntervalSinceReferenceDate
-                record["allDay"] = allDay
+                try details(name, date, allDay)
+            case let .save(title, date, allDay, lane, estimate):
+                try details(title, date, allDay)
+                if let lane { place(&record, in: lane, on: now) }
+                if let estimate, estimate <= 0 { throw TaskFileError.invalidRecord }
+                record["estimatedMinutes"] = estimate
+            case .estimate(let minutes):
+                guard minutes > 0 else { throw TaskFileError.invalidRecord }
+                record["estimatedMinutes"] = minutes
+            case .rank(let rank):
+                guard rank.isFinite else { throw TaskFileError.invalidRecord }
+                record["boardRank"] = rank
             case .delete: record["deleted"] = true
             case .move(let lane): place(&record, in: lane, on: now)
             }

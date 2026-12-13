@@ -17,6 +17,19 @@ enum Sport: String, Codable, CaseIterable, Identifiable {
     }
   }
 }
+struct Lift: Codable, Equatable, Identifiable {
+  var id = UUID()
+  var name = ""
+  var sets = 3
+  var reps = 8
+  var kg = 0.0
+  var volume: Double { Double(sets) * Double(reps) * kg }
+  var valid: Bool {
+    !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && kg.isFinite && kg >= 0 &&
+    (1...99).contains(sets) && (1...999).contains(reps)
+  }
+}
+
 struct PlanBlock: Codable, Identifiable, Equatable {
   var id = UUID()
   var title: String
@@ -32,6 +45,8 @@ struct PlanBlock: Codable, Identifiable, Equatable {
   var taskKey: String?
   var eventID: String?
   var qualityMinutes: Int?
+  var lifts: [Lift]?
+  var manuallyLogged: Bool?
   var end: Date { start.addingTimeInterval(Double(minutes * 60)) }
 }
 struct RaceProfile: Codable {
@@ -84,9 +99,21 @@ struct TaskClock: Codable {
   var title: String
   var remaining: Double
   var started: Date?
+  var originalDuration: TimeInterval?
+
+  init(key: String, title: String, minutes: Int, started: Date) {
+    self.key = key
+    self.title = title
+    self.remaining = Double(minutes) * 60
+    self.started = started
+    self.originalDuration = remaining
+  }
+
+  var duration: TimeInterval { originalDuration ?? remaining }
   func seconds(_ now: Date) -> Double {
     max(0, remaining - (started.map { max(0, now.timeIntervalSince($0)) } ?? 0))
   }
+  func elapsedMinutes(at date: Date) -> Double { max(0, duration - seconds(date)) / 60 }
 }
 struct ReminderSettings: Codable, Equatable {
   var meals: Bool?, tasks: Bool?, training: Bool?, pantry: Bool?, morning: Bool?

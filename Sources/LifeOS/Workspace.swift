@@ -129,21 +129,39 @@ struct Workspace {
 private struct WorkspaceArchive: Codable {
     let items: [Item]
     let files: [String: Data]
+    var sessions: [RecordedSession]?
+    var priority: [UUID]?
+    var recovered: [Item]?
+}
+
+struct ArchiveMetadata {
+    let sessions: [RecordedSession]
+    let priority: [UUID]
 }
 
 extension Workspace {
-    func exportArchive(to destination: URL) throws {
+    func exportArchive(to destination: URL, sessions: [RecordedSession] = [], priority: [UUID] = []) throws {
         let items = try read(requireDownloaded: true)
         var files: [String: Data] = [:]
-        for name in Set(items.flatMap(\.attachments).map(\.filename)) {
+        let dir = url.appendingPathComponent("Recovered Edits")
+        var edits: [Item] = []
+        if FileManager.default.fileExists(atPath: dir.path) {
+            edits = try available(dir, requireDownloaded: true).map {
+                try JSONDecoder().decode(Item.self, from: Data(contentsOf: $0))
+            }
+        }
+        for name in Set((items + edits).flatMap(\.attachments).map(\.filename)) {
             files[name] = try Data(contentsOf: assets.appendingPathComponent(name))
         }
-        let bytes = try JSONEncoder().encode(WorkspaceArchive(items: items, files: files))
+        let bytes = try JSONEncoder().encode(WorkspaceArchive(items: items, files: files, sessions: sessions, priority: priority, recovered: edits))
         try bytes.write(to: destination, options: .atomic)
     }
 
-    func importArchive(from source: URL) throws {
+    @discardableResult func importArchive(from source: URL, confirm: ((String) throws -> Void)? = nil) throws -> ArchiveMetadata {
         let archive = try JSONDecoder().decode(WorkspaceArchive.self, from: Data(contentsOf: source))
+        guard (archive.sessions ?? []).allSatisfy({ $0.seconds.isFinite && $0.seconds >= 0 && $0.ended >= $0.started }) else {
+            throw PlannerError.message("Invalid focus history in backup.")
+        }
         let existing = Dictionary(try read(requireDownloaded: true).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<UUID>()
         var needed: [String: Data] = [:]
@@ -168,6 +186,22 @@ extension Workspace {
                 needed[name] = bytes
             }
         }
+        for attachment in (archive.recovered ?? []).flatMap(\.attachments) {
+            let name = attachment.filename
+            guard let bytes = archive.files[name] else {
+                throw PlannerError.message("A recovered edit is missing its attachment: " + attachment.name)
+            }
+            let target = assets.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: target.path), try Data(contentsOf: target) != bytes {
+                throw PlannerError.message("A recovered attachment differs from the local copy: " + attachment.name)
+            }
+            needed[name] = bytes
+        }
+        try confirm?("""
+            Add \(newItems.count) missing records and check \(needed.count) attachments. \
+            Merge \(archive.sessions?.count ?? 0) focus sessions and \(archive.recovered?.count ?? 0) recovered edits. \
+            Existing records stay in place. Reminders sync will pause for review.
+            """)
         // Install assets first, so even an interrupted restore has no new records with dangling references.
         for (name, bytes) in needed {
             try installArchiveFile(bytes, at: assets.appendingPathComponent(name), verifyExisting: true)
@@ -177,6 +211,10 @@ extension Workspace {
         for item in newItems {
             try installArchiveFile(encoder.encode(item), at: records.appendingPathComponent(item.id.uuidString + ".json"), verifyExisting: false)
         }
+        for edit in archive.recovered ?? [] {
+            try recover(encoder.encode(edit), id: edit.id)
+        }
+        return ArchiveMetadata(sessions: archive.sessions ?? [], priority: archive.priority ?? [])
     }
 
     private func installArchiveFile(_ bytes: Data, at url: URL, verifyExisting: Bool) throws {

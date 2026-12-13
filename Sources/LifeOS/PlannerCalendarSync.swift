@@ -279,7 +279,7 @@ extension ApplePlanner: CalendarPublicationStore {
         }
         return "Verified in Apple Calendar · " + [
             "\(counts[.deadline, default: 0]) deadlines", "\(counts[.planned, default: 0]) planned days",
-            "\(counts[.habit, default: 0]) habit series", "\(counts[.event, default: 0]) local events"
+            "\(counts[.event, default: 0]) local events"
         ].joined(separator: ", ")
     }
 

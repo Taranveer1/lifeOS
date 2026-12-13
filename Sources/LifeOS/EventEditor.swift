@@ -40,21 +40,21 @@ struct EventEditor<Details: View>: View {
             HStack(spacing: 13) {
                 VStack(spacing: 0) {
                     Text(startDate, format: .dateTime.month(.abbreviated)).textCase(.uppercase)
-                        .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).frame(height: 16).background(coral)
+                        .font(.system(size: 9, weight: .bold)).foregroundStyle(ink)
+                        .frame(maxWidth: .infinity).frame(height: 16).background(coral.opacity(0.17))
                     Text(startDate, format: .dateTime.day()).font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white).frame(maxHeight: .infinity)
-                }.frame(width: 45, height: 45).background(.white.opacity(0.12)).clipShape(RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(ink).frame(maxHeight: .infinity)
+                }.frame(width: 45, height: 45).background(soft).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(editing ? "Edit event" : "New event").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.72))
-                    TextField("Event title", text: $item.title, prompt: Text("Event title").foregroundStyle(.white.opacity(0.63)))
-                        .font(.system(size: 24, weight: .semibold)).textFieldStyle(.plain).foregroundStyle(.white)
+                    Text(editing ? "Edit event" : "New event").font(.caption.weight(.semibold)).foregroundStyle(muted)
+                    TextField("Event title", text: $item.title, prompt: Text("Event title").foregroundStyle(muted))
+                        .font(.system(size: 24, weight: .semibold)).textFieldStyle(.plain).foregroundStyle(ink)
                         .focused($titleFocused).accessibilityLabel("Event title")
                 }
                 Spacer(minLength: 0)
-                ToolButton(icon: "xmark", hint: "Close event editor", dark: true) { dismiss() }
+                ToolButton(icon: "xmark", hint: "Close event editor") { dismiss() }
                     .accessibilityIdentifier("sheet-close")
-            }.padding(20).background(shell).environment(\.colorScheme, .dark)
+            }.padding(20).background(paper)
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
                     HStack {
@@ -77,7 +77,7 @@ struct EventEditor<Details: View>: View {
                             ForEach([15, 30, 60, 90], id: \.self) { minutes in
                                 let selected = abs(endDate.timeIntervalSince(startDate) - Double(minutes * 60)) < 1
                                 Button { item.end = startDate.addingTimeInterval(Double(minutes * 60)) } label: {
-                                    Text("\(minutes) min").font(.caption.weight(.medium))
+                                    Text(plannerDuration(minutes: minutes)).font(.caption.weight(.medium))
                                         .padding(.horizontal, 9).padding(.vertical, 4)
                                         .foregroundStyle(selected ? ink : muted)
                                         .background(selected ? coral.opacity(0.16) : soft, in: Capsule())
@@ -115,7 +115,7 @@ struct EventEditor<Details: View>: View {
                             Picker("Alert", selection: $item.notificationMinutes) {
                                 Text("None").tag(Int?.none)
                                 ForEach(Array(Set([0,5,10,15,30,60,1440] + [item.notificationMinutes].compactMap { $0 })).sorted(), id: \.self) { minute in
-                                    Text(minute == 0 ? "At start" : "\(minute) minutes before").tag(Optional(minute))
+                                    Text(minute == 0 ? "At start" : "\(plannerDuration(minutes: minute)) before").tag(Optional(minute))
                                 }
                             }
                             if !destination.isEmpty {

@@ -158,7 +158,11 @@ struct Entry: Identifiable, Codable, Equatable {
         let portion = "\(serving.quantity) serving" + (serving.quantity == 1 ? "" : "s")
         return serving.restaurant.map { "\(portion) · \($0)" } ?? portion
     }
-    var unknownEnergy: Bool { serving != nil && serving?.calories == nil }
+    var unknownEnergy: Bool {
+        if servingCount != nil { return food.packageServing == nil }
+        if let serving { return serving.calories == nil }
+        return milliliters == nil ? food.kcal100 == nil : food.volume100 == nil
+    }
     var energy: Double {
         if let servingCount, let label = food.packageServing { return servingCount * label.calories }
         if let milliliters { return (food.volume100?.calories ?? 0) * milliliters / 100 }
@@ -190,6 +194,17 @@ struct Entry: Identifiable, Codable, Equatable {
         }
         if let milliliters { return food.volume100?.micronutrients?[nutrient].map { $0 * milliliters / 100 } }
         return food.micronutrients100?[nutrient].map { $0 * grams / 100 }
+    }
+}
+
+struct LoggedEnergy {
+    let calories: Double?
+    let isPartial: Bool
+
+    init(_ entries: [Entry]) {
+        let known = entries.filter { !$0.unknownEnergy }
+        calories = known.isEmpty ? nil : known.reduce(0) { $0 + $1.energy }
+        isPartial = known.count < entries.count
     }
 }
 
@@ -241,6 +256,14 @@ struct Program: Codable {
     }
 }
 
+struct FocusLogEntry: Codable, Equatable, Identifiable {
+    let id: UUID
+    let title: String
+    let minutes: Double
+    let completedAt: Date
+    var taskKey: String?
+}
+
 struct JournalData: Codable {
     var orders: [SavedOrder]?
     var fuelTargets: [String:Int]?
@@ -257,10 +280,29 @@ struct JournalData: Codable {
     var pantry: [PantryBatch]?
     var race: RaceProfile?
     var blocks: [PlanBlock]?
+    var pendingPublication: PendingPublication?
+    var reviewFuelTargets: Bool?
     var focusTimer: TaskClock?
+    var focusLog: [FocusLogEntry]?
+    var checkIns: [String: [String]]?
     var taskOrder: [String]?
     var estimates: [String: Int]?
     var reminders: ReminderSettings?
+
+    mutating func startFocus(key: String, title: String, minutes: Int, at date: Date = .now) {
+        if let current = focusTimer {
+            guard current.key != key else { return }
+            finishFocus(at: date)
+        }
+        focusTimer = TaskClock(key: key, title: title, minutes: minutes, started: date)
+    }
+
+    mutating func finishFocus(at date: Date) {
+        guard let clock = focusTimer else { return }
+        let entry = FocusLogEntry(id: UUID(), title: clock.title, minutes: clock.elapsedMinutes(at: date), completedAt: date, taskKey: clock.key)
+        focusLog = [entry] + (focusLog ?? [])
+        focusTimer = nil
+    }
 
     mutating func rememberFood(_ food: Food, restoring: Bool) {
         if restoring { removedFoodIDs?.remove(food.id) }
@@ -276,10 +318,57 @@ struct MacroGoals: Codable, Equatable {
     var fat: Int?
 }
 
+extension Journal {
+    func finishFocus(for key: String, at date: Date = .now) {
+        guard data.focusTimer?.key == key else { return }
+        change { $0.finishFocus(at: date) }
+    }
+
+    func focusMinutesToday(_ day: Date = .now) -> (sessions: Int, minutes: Double) {
+        let today = (data.focusLog ?? []).filter { Calendar.current.isDate($0.completedAt, inSameDayAs: day) }
+        return (today.count, today.reduce(0) { $0 + $1.minutes })
+    }
+}
+
 @MainActor final class Journal: ObservableObject {
     @Published private(set) var data = JournalData()
     @Published var error: String?
-    private let file: URL
+    let file: URL
+    private(set) var snapshotDay: String?
+    @Published private(set) var snapshotWarning: String?
+    var snapshots: [URL] {
+        ["before-restore", "previous", "older"].map { file.appendingPathExtension($0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+    private func snapshot(beforeRestore: Bool) throws {
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        let today = PlanningLane.dayKey(.now)
+        let previous = file.appendingPathExtension("previous")
+        if !beforeRestore {
+            if today == snapshotDay { return }
+            if let time = try? previous.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
+                if Calendar.current.isDateInToday(time) { snapshotDay = today; return }
+                try Data(contentsOf: previous).write(to: file.appendingPathExtension("older"), options: [.atomic, .completeFileProtection])
+            }
+        }
+        let target = beforeRestore ? file.appendingPathExtension("before-restore") : previous
+        try Data(contentsOf: file).write(to: target, options: [.atomic, .completeFileProtection])
+        if !beforeRestore { snapshotDay = today }
+    }
+
+    func restore(_ contents: JournalData) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let encoded = try encoder.encode(contents)
+        // An immediate retry must leave the original recovery point intact.
+        if readable, FileManager.default.fileExists(atPath: file.path), try encoder.encode(data) == encoded { return }
+        try snapshot(beforeRestore: true)
+        try encoded.write(to: file, options: [.atomic, .completeFileProtection])
+        readFailed = false
+        data = contents
+        error = nil
+    }
+    var readable: Bool { !readFailed }
     private var readFailed = false
     init(file override: URL? = nil) {
         let directory = URL.applicationSupportDirectory
@@ -297,6 +386,10 @@ struct MacroGoals: Codable, Equatable {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(JournalData.self, from: Data(contentsOf: file))
+                if let clock = data.focusTimer, clock.originalDuration == nil {
+                    let savedEstimate = Double(data.estimates?[clock.key] ?? 25) * 60
+                    data.focusTimer?.originalDuration = max(clock.remaining, savedEstimate)
+                }
             }
         } catch {
             readFailed = true
@@ -305,6 +398,8 @@ struct MacroGoals: Codable, Equatable {
     }
     @discardableResult func change(_ edit: (inout JournalData) -> Void) -> Bool {
         guard !readFailed else { error = "Reopen LifeOS to load your journal before saving."; return false }
+        do { try snapshot(beforeRestore: false); snapshotWarning = nil }
+        catch { snapshotWarning = "Local recovery copy failed. Check storage and export a backup." }
         var next = data
         edit(&next)
         do {

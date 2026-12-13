@@ -7,10 +7,17 @@ struct NotificationAccess: View {
   @Environment(\.scenePhase) var phase
   @State private var auth: UNAuthorizationStatus?
   @State private var feedback = ""
+  @State private var request = 0
+  @State private var timedOut = false
   var onboarding = false
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      if auth == .notDetermined {
+      if auth == nil, timedOut {
+        Text("Notification settings are unavailable. Timers still work.").font(.footnote)
+        Button("Retry notification check") { timedOut = false; request += 1 }
+      } else if auth == nil {
+        ProgressView("Checking notification access").font(.footnote)
+      } else if auth == .notDetermined {
         Button {
           Task { await enable() }
         } label: {
@@ -27,7 +34,7 @@ struct NotificationAccess: View {
               openURL(url)
             }
           }
-        } else if auth != nil {
+        } else {
           LabeledContent(
             "iOS permission", value: auth == .provisional ? "Quiet delivery" : "Allowed")
           Button("Send test notification") {
@@ -43,14 +50,24 @@ struct NotificationAccess: View {
                 feedback = "Test scheduled for three seconds from now."
               } catch { feedback = error.localizedDescription }
             }
-          }
+          }.buttonStyle(.borderless).accessibilityIdentifier("settings-test-notification")
         }
       }
       if !feedback.isEmpty { Text(feedback).font(.caption) }
-    }.task(id: phase) {
-      if phase == .active {
-        auth = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+    .onChange(of: phase) { _, new in if new == .active { request += 1 } }
+    .task(id: request) {
+      timedOut = false
+      let lookup = Task.detached(priority: .utility) {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
       }
+      let value = await lookup.value
+      guard !Task.isCancelled else { return }
+      auth = value
+    }
+    .task(id: request) {
+      try? await Task.sleep(for: .seconds(6))
+      if !Task.isCancelled, auth == nil { timedOut = true }
     }
   }
   private func enable() async {
@@ -69,6 +86,8 @@ struct NotificationAccess: View {
   }
 }
 struct MobileSettings: View {
+  @EnvironmentObject private var agenda: AgendaService
+  @State private var discardPublication = false
   @EnvironmentObject var journal: Journal
   @EnvironmentObject var board: PhoneTasks
   @EnvironmentObject var health: ActivityStore
@@ -92,6 +111,18 @@ struct MobileSettings: View {
             Text("Pounds").tag(true)
           }
         }
+        Section("Data") {
+          if let pending = journal.data.pendingPublication {
+            Text("Calendar change pending · " + pending.draft.title)
+            Button("Check Calendar again") { agenda.refreshAccess(); agenda.recoverPublication(journal) }
+            Button("Keep current journal schedule", role: .destructive) { discardPublication = true }
+              .confirmationDialog("Leave Calendar untouched and discard the pending journal change?", isPresented: $discardPublication) {
+                Button("Discard pending change", role: .destructive) { journal.change { $0.pendingPublication = nil } }
+              }
+          }
+          NavigationLink("Backup and restore") { BackupSettings() }
+          if let warning = journal.snapshotWarning { Text(warning) }
+        }
         Section("Notifications") {
           NotificationAccess()
           Button("Reminder types and quiet hours") { reminders = true }
@@ -103,6 +134,9 @@ struct MobileSettings: View {
             Task { await health.rebuildHistory() }
           }
           Button("Build or adapt training plan") { training = true }
+          if journal.data.reviewFuelTargets == true {
+            Text("Training changed. Review your saved fueling targets.").font(.callout)
+          }
           NavigationLink("Training and weight goal") { FuelPlanView() }
         }
         Section("Tasks on Mac and iPhone") { PhoneSyncControl(bridge: board.mirror) }
@@ -112,6 +146,7 @@ struct MobileSettings: View {
             Task { await surface.update(journal, board, manual: true) }
           }
           Button("Stop Live Activity") { Task { await surface.stop() } }
+          if let warning = surface.widgetWarning { Text(warning).font(.caption) }
           if !surface.status.isEmpty { Text(surface.status).font(.caption) }
           Text(
             "For all-day access, touch and hold the Lock Screen, choose Customize, then add LifeOS Today below the clock. Live Activities can run for eight hours."
@@ -128,13 +163,14 @@ struct PhoneSyncControl: View {
   @ObservedObject var bridge: TaskReminderBridge
   var body: some View {
     Text(bridge.status).font(.caption)
+    TaskSyncReview(bridge: bridge) { await board.refresh() }
     Button(bridge.enabled ? "Sync now" : "Connect iCloud Reminders") {
       Task {
         if !bridge.enabled { await bridge.enable() }
         await board.refresh()
       }
     }
-    if bridge.enabled { Button("Pause task sync") { bridge.pause() } }
+    if bridge.enabled { Button("Pause task sync") { bridge.pause(); Task { await board.refresh() } } }
     Text("On Mac, enable iPhone task sync in LifeOS Settings → Apple & iCloud.").font(.footnote)
   }
 }

@@ -18,34 +18,59 @@ import SwiftUI
     @StateObject private var journal = Journal()
     @StateObject private var health = ActivityStore()
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        let appearance = UISegmentedControl.appearance()
+        appearance.selectedSegmentTintColor = UIColor(Ink.text)
+        appearance.backgroundColor = UIColor(Ink.raised)
+        appearance.setTitleTextAttributes(
+            [.foregroundColor: UIColor(Ink.paper)],
+            for: .selected
+        )
+        appearance.setTitleTextAttributes(
+            [.foregroundColor: UIColor(Ink.muted)],
+            for: .normal
+        )
+    }
+
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 0) {
                 MobileHeader(settings: { settings = true }, coach: { coach = true })
                 TabView(selection: $tab) {
-                    LifeHome(tab: $tab, planSection: $planSection, fitnessSection: $fitnessSection)
+                    LifeHome(tab: $tab, planSection: $planSection, fitnessSection: $fitnessSection, openCoach: { coach = true })
                         .tabItem { Label("Today", systemImage: "sun.horizon") }.tag(LifeTab.home)
                     TodayView()
                         .tabItem { Label("Food", systemImage: "fork.knife") }.tag(LifeTab.food)
                     FitnessHub(selected: $fitnessSection)
                         .tabItem { Label("Fitness", systemImage: "figure.run") }.tag(LifeTab.activity)
-                    PlanHub(section: $planSection)
+                    PlanHub(section: $planSection) { tab = .shield }
                         .tabItem { Label("Plan", systemImage: "calendar") }.tag(LifeTab.tasks)
+                    ScreenTimePage(isSheet: false)
+                        .tabItem { Label("Shield", systemImage: "hourglass") }.tag(LifeTab.shield)
                 }
             }.background(Ink.paper).foregroundStyle(Ink.text)
             .preferredColorScheme(appearance == "System" ? nil : appearance == "Light" ? .light : .dark)
             .sheet(isPresented:$settings) { MobileSettings() }
             .onOpenURL { url in
                 guard url.scheme == "lifeos", url.host == "today" else { return }
-                switch url.lastPathComponent { case "food": tab = .food; case "tasks": planSection = "Tasks"; tab = .tasks; case "training": fitnessSection = "Training"; tab = .activity; default: tab = .home }
+                switch url.lastPathComponent { case "food": tab = .food; case "tasks": planSection = "Tasks"; tab = .tasks; case "training": fitnessSection = "Training"; tab = .activity; case "shield": tab = .shield; default: tab = .home }
             }
             .sheet(isPresented:$coach) { CoachView() }
             .sheet(isPresented:Binding(get:{ agenda.destination != nil },set:{ if !$0 { agenda.destination = nil } })) {
-                if let route = agenda.destination { NotificationDestination(route:route) }
+                if let route = agenda.destination {
+                    NotificationDestination(route: route) {
+                        agenda.destination = nil
+                        tab = .shield
+                    }
+                }
             }
             .onReceive(journal.$data) { _ in Task { await Task.yield(); agenda.reconcile(journal:journal,board:board); if phase == .active { await surface.update(journal,board) } } }
             .onReceive(board.$tasks) { _ in Task { await Task.yield(); agenda.reconcile(journal:journal,board:board); if phase == .active { await surface.update(journal,board) }
-                if board.ready,board.issue == nil,let clock = journal.data.focusTimer,board.tasks.first(where:{ $0.id.lastPathComponent == clock.key })?.completed == true { journal.change { $0.focusTimer = nil } }
+                if board.ready, board.issue == nil, let clock = journal.data.focusTimer,
+                   let task = board.tasks.first(where: { $0.id.lastPathComponent == clock.key }), task.completed {
+                    journal.finishFocus(for: clock.key, at: task.completedAt ?? .now)
+                }
             } }
             .onChange(of:health.updated) { _,_ in journal.autoMatch(health.workouts) }
             .environmentObject(surface).environmentObject(journal).environmentObject(health).environmentObject(board).environmentObject(agenda)
@@ -68,7 +93,10 @@ import SwiftUI
                 board.didRefresh = screen.reconcile
                 screen.refresh(board: board)
                 #endif
+                board.mirror.legacyEstimates = journal.data.estimates ?? [:]
+                board.mirror.legacyOrder = journal.data.taskOrder ?? []
                 agenda.refreshAccess()
+                agenda.recoverPublication(journal)
                 await board.refresh()
                 await surface.update(journal,board,foreground:true)
                 while !Task.isCancelled {
@@ -99,41 +127,42 @@ private struct MobileHeader: View {
     var coach: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 Image("LifeMark")
-                    .resizable().scaledToFit().frame(width: 29, height: 29)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .resizable().scaledToFit().frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
-                Text("LifeOS").font(.headline.weight(.bold)).tracking(-0.65)
+                Text("LifeOS").font(.system(.headline, design: .serif).weight(.bold)).tracking(-0.4)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             Button(action: coach) {
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkles").foregroundStyle(Ink.signal)
-                    if !typeSize.isAccessibilitySize { Text("Ask LifeOS") }
+                    Image(systemName: "sparkles").font(.caption.weight(.bold)).foregroundStyle(Ink.onHero)
+                    if !typeSize.isAccessibilitySize {
+                        Text("Ask LifeOS").foregroundStyle(Ink.onHero)
+                    }
                 }
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 11).padding(.vertical, 6)
-                    .background(Ink.raised, in: Capsule())
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 13).padding(.vertical, 7)
+                .background(Ink.hero, in: Capsule())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }.accessibilityLabel("Ask LifeOS")
             Button(action: settings) {
-                Image(systemName: "slider.horizontal.3").font(.body.weight(.medium))
+                Image(systemName: "slider.horizontal.3").font(.subheadline.weight(.semibold))
+                    .frame(width: 36, height: 36)
+                    .background(Ink.raised, in: Circle())
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }.accessibilityLabel("Settings")
         }
         .buttonStyle(.plain)
         .foregroundStyle(Ink.text)
-        .padding(.leading, 20).padding(.trailing, 8)
-        .padding(.vertical, 2)
+        .padding(.leading, 20).padding(.trailing, 12)
+        .padding(.vertical, 4)
         .frame(maxWidth: 620)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Ink.line).frame(height: 0.75).padding(.horizontal, 20)
-        }
         .frame(maxWidth: .infinity)
         .background(Ink.paper)
     }
@@ -178,6 +207,7 @@ struct TodayView: View {
             }
             .background(Ink.paper)
             .foregroundStyle(Ink.text)
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 if let last = added.last, cal.isDate(last.date, inSameDayAs: date) {
                     HStack {
@@ -280,12 +310,19 @@ struct TodayView: View {
     }
 
     private func energySummary(_ entries: [Entry]) -> some View {
-        let total = entries.reduce(0) { $0 + $1.energy }
-        let partial = entries.contains(where: \.unknownEnergy)
-        let allUnknown = !entries.isEmpty && entries.allSatisfy(\.unknownEnergy)
+        let energy = LoggedEnergy(entries)
+        let total = energy.calories ?? 0
+        let partial = energy.isPartial
+        let allUnknown = partial && energy.calories == nil
         let goal = journal.data.goal(on: date)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 16) {
+            HStack(alignment: .center, spacing: 14) {
+                if let goal, goal > 0, !allUnknown {
+                    RingGauge(progress: total / Double(goal), tint: Ink.signal, lineWidth: 6) {
+                        Image(systemName: "flame.fill").font(.callout).foregroundStyle(Ink.signal)
+                    }
+                    .frame(width: 52, height: 52)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Kicker(partial ? "Known energy" : "Energy logged").foregroundStyle(Ink.signal)
                     ViewThatFits(in: .horizontal) {

@@ -48,7 +48,7 @@ final class TodayPlanningTests: XCTestCase {
     @MainActor func testPlanIsLocalMetadataAcrossAppleRefreshAndRelaunch() async throws {
         let folder = directory()
         let apple = TestApple()
-        let planner = Planner(demo: true, directory: folder, appleService: apple, examples: false)
+        let planner = Planner(demo: true, directory: folder, appleService: apple, appleServices: AppleService.allCases, examples: false)
         await planner.finishRefresh()
         let due = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 3, to: Date.now))
         let reminder = Item(kind: .task, title: "Pack", date: due)
@@ -58,7 +58,7 @@ final class TodayPlanningTests: XCTestCase {
         XCTAssertTrue(planner.planForToday(reminder))
         XCTAssertEqual(apple.records, originalNative)
         apple.records[0].title = "Pack overnight bag"
-        let reopened = Planner(demo: true, directory: folder, appleService: apple, examples: false)
+        let reopened = Planner(demo: true, directory: folder, appleService: apple, appleServices: AppleService.allCases, examples: false)
         await reopened.finishRefresh()
         XCTAssertEqual(reopened.visible.map(\.id), [reminder.id])
         XCTAssertEqual(reopened.visible.first?.title, "Pack overnight bag")

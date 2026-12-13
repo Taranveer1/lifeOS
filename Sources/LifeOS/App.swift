@@ -6,9 +6,12 @@ import Combine
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: EventHotKeyRef?
     private var menuBar: PlannerStatusItem?
-    @MainActor func installMenuBar(planner: Planner, showMain: @escaping () -> Void) {
-        if menuBar == nil { menuBar = PlannerStatusItem(planner: planner, showMain: showMain) }
+    @MainActor func installMenuBar(planner: Planner, showMain: @escaping () -> Void, showFocus: @escaping () -> Void) {
+        if menuBar == nil { menuBar = PlannerStatusItem(planner: planner, showMain: showMain, showFocus: showFocus) }
     }
+    #if DEBUG
+    @MainActor func openCheckMenu() -> NSView? { menuBar?.openCheckMenu() }
+    #endif
     static var showCapture: (() -> Void)?
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -32,7 +35,7 @@ struct LifeOSApp: App {
     init() {
         let demo = CommandLine.arguments.contains("--demo")
         let dir = demo ? FileManager.default.temporaryDirectory.appendingPathComponent("LifeOS-Demo-\(ProcessInfo.processInfo.processIdentifier)") : nil
-        _planner = StateObject(wrappedValue: Planner(demo: demo, directory: dir))
+        _planner = StateObject(wrappedValue: Planner(demo: demo, directory: dir, initialPage: .home))
     }
     var body: some Scene {
         Window("LifeOS", id: "main") {
@@ -45,17 +48,21 @@ struct LifeOSApp: App {
                 }
                 #endif
                 .onAppear {
-                delegate.installMenuBar(planner: planner, showMain: showMain)
+                delegate.installMenuBar(planner: planner, showMain: showMain) { NSApp.activate(ignoringOtherApps: true); openWindow(id: "task-focus") }
                 AppDelegate.showCapture = {
                     NSApp.activate(ignoringOtherApps:true); openWindow(id:"main"); planner.capture = true
                 }
                 #if DEBUG
-                WindowCheck.runIfRequested(planner: planner, reopen: showMain)
+                WindowCheck.runIfRequested(planner: planner, reopen: showMain, openMenu: { delegate.openCheckMenu() })
                 #endif
             }.onOpenURL { url in
+                if url.scheme == "lifeos", url.host == "join",
+                   let invite = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "invite" })?.value {
+                    planner.navigate(.plan); planner.pendingListInvitation = invite
+                }
                 if url.scheme == "lifeos", url.host == "item", let id = UUID(uuidString:url.lastPathComponent) { planner.select(id) }
             }
-        }.windowStyle(.hiddenTitleBar).windowToolbarStyle(.unifiedCompact).defaultSize(width: 1180, height: 620)
+        }.windowStyle(.hiddenTitleBar).windowToolbarStyle(.unifiedCompact).defaultSize(width: 1120, height: 735)
             .defaultLaunchBehavior(.presented)
             .restorationBehavior(planner.demo ? .disabled : .automatic)
             .commands {
@@ -63,24 +70,26 @@ struct LifeOSApp: App {
                     Button(planner.creationLabel) { openWindow(id: "main"); planner.createOnPage() }.keyboardShortcut("n")
                     Button("New event") { openWindow(id: "main"); planner.new(.event) }.keyboardShortcut("n", modifiers: [.shift,.command])
                     Button("New note") { openWindow(id: "main"); planner.new(.note) }.keyboardShortcut("n", modifiers: [.option,.command])
+                    Button("Search tasks and lists…") { openWindow(id: "main"); planner.capture = true }.keyboardShortcut("f")
                     Button("Search and capture…") { openWindow(id: "main"); planner.capture = true }.keyboardShortcut("k")
                 }
                 CommandGroup(replacing: .appSettings) {
                     Button("Connections & settings…") { openWindow(id: "main"); planner.connections = true }.keyboardShortcut(",")
                 }
                 CommandMenu("Planner") {
-                    ForEach([Page.today,.upcoming,.calendar,.tasks,.events,.notes,.habits,.trainingNutrition,.trash], id: \.self) { p in Button(p.label) { openWindow(id: "main"); planner.navigate(p) } }
-                    Button("Find time for task…") {
-                        if let task = planner.keyboardSchedulingTask { planner.findTime(for: task, on: planner.day) }
-                    }.keyboardShortcut(.return, modifiers: .command).disabled(planner.keyboardSchedulingTask == nil || planner.scheduling != nil || planner.editor != nil || planner.capture || planner.connections)
+                    ForEach([Page.home,.plan,.notes,.calendar,.analytics,.archive,.trash], id: \.self) { p in Button(p.label) { openWindow(id: "main"); planner.navigate(p) } }
                     Button("Planner assistant…") { openWindow(id: "main"); planner.openRail(.assistant) }.keyboardShortcut("j")
                     Button("Undo Planner Edit") {
                         if planner.canUndoEdit { planner.undoEdit() }
                         else { planner.message = "There are no planner edits to undo in this session." }
                     }.keyboardShortcut("z", modifiers: [.command,.option])
+                    Button("Redo planner edit") { planner.redoEdit() }.disabled(!planner.canRedoEdit).keyboardShortcut("z", modifiers: [.command, .option, .shift])
                     Divider(); Button("Refresh connections") { planner.refresh() }.keyboardShortcut("r")
                 }
             }
+        Window("Focus", id: "task-focus") {
+            FloatingTaskFocus(timer: planner.focus).environmentObject(planner).defaultAppStorage(planner.defaults)
+        }.windowLevel(.floating).windowResizability(.contentSize).defaultLaunchBehavior(.suppressed)
     }
     private func showMain() { NSApp.activate(ignoringOtherApps: true); openWindow(id: "main") }
 }
@@ -90,7 +99,7 @@ struct LifeOSApp: App {
     private let popover = NSPopover()
     private var observations = Set<AnyCancellable>()
 
-    init(planner: Planner, showMain: @escaping () -> Void) {
+    init(planner: Planner, showMain: @escaping () -> Void, showFocus: @escaping () -> Void) {
         super.init()
         guard let button = item.button else { return }
         button.target = self
@@ -99,7 +108,10 @@ struct LifeOSApp: App {
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         button.font = font
         button.setAccessibilityIdentifier("lifeos-menu-bar")
-        let menu = MenuBarPlanner(initiallyChoosing: planner.defaults.bool(forKey: "menu.timeBudget")) { [weak self] in
+        let menu = MenuBarPlanner(timer: planner.focus, showFocus: { [weak self] in
+            self?.popover.performClose(nil)
+            showFocus()
+        }) { [weak self] in
             self?.popover.performClose(nil)
             showMain()
         }.environmentObject(planner).defaultAppStorage(planner.defaults)
@@ -124,8 +136,7 @@ struct LifeOSApp: App {
                 if let session = state.session {
                     let paused = session.deadline == nil
                     symbol = paused ? "pause.circle" : session.phase == .focus ? "timer" : "cup.and.saucer"
-                    let seconds = Int(ceil(session.secondsLeft(at: date)))
-                    let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
+                    let time = session.clockText(at: date)
                     text = text.isEmpty ? time : text + "  " + time
                     description.append(session.phase.rawValue + (paused ? " paused" : "") + " " + time)
                 } else {
@@ -152,6 +163,13 @@ struct LifeOSApp: App {
         }
         return prefix.trimmingCharacters(in: .whitespaces) + "…"
     }
+
+    #if DEBUG
+    func openCheckMenu() -> NSView? {
+        if !popover.isShown { item.button?.performClick(nil) }
+        return popover.isShown ? popover.contentViewController?.view : nil
+    }
+    #endif
 
     @objc private func toggle() {
         guard let button = item.button else { return }

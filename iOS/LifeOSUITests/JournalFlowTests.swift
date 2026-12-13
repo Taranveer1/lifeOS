@@ -1,6 +1,56 @@
 import XCTest
 
 final class JournalFlowTests: XCTestCase {
+    func testFitnessAndPlanSectionNavigation() {
+        let app = XCUIApplication()
+        app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        XCTAssertTrue(app.buttons["Fitness section.Training"].isSelected)
+        let fitness = XCTAttachment(screenshot: app.screenshot())
+        fitness.name = "Fitness navigation"
+        fitness.lifetime = .keepAlways
+        add(fitness)
+        app.buttons["Fitness section.Health"].tap()
+        XCTAssertTrue(app.buttons["Fitness section.Health"].isSelected)
+        app.buttons["Fitness section.Trends"].tap()
+        XCTAssertTrue(app.buttons["Fitness section.Trends"].isSelected)
+        app.buttons["Fitness section.History"].tap()
+        XCTAssertTrue(app.buttons["Weight & weekly program"].exists)
+        app.tabBars.buttons["Plan"].tap()
+        XCTAssertTrue(app.buttons["Plan section.Calendar"].isSelected)
+        let plan = XCTAttachment(screenshot: app.screenshot())
+        plan.name = "Plan navigation"
+        plan.lifetime = .keepAlways
+        add(plan)
+        app.buttons["Plan section.Focus queue"].tap()
+        XCTAssertTrue(app.buttons["Add Today task"].exists)
+        app.buttons["Plan section.Tasks"].tap()
+        app.buttons["Planning lane.Backlog"].tap()
+        XCTAssertTrue(app.buttons["Planning lane.Backlog"].isSelected)
+        app.buttons["Screen Time"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Shield"].isSelected)
+        app.tabBars.buttons["Fitness"].tap()
+        XCTAssertTrue(app.buttons["Fitness section.History"].isSelected)
+    }
+
+    func testSectionNavigationAtAccessibilityTextSize() {
+        let app = XCUIApplication()
+        app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        let menu = app.buttons["Fitness section.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["Trends"].tap()
+        XCTAssertEqual(menu.value as? String, "Trends")
+        app.tabBars.buttons["Plan"].tap()
+        app.buttons["Plan section.menu"].tap()
+        app.buttons["Tasks"].tap()
+        XCTAssertTrue(app.buttons["Planning lane.menu"].exists)
+    }
+
     func testPantryBatchAndExpiry() throws {
         let app = XCUIApplication()
         app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
@@ -39,7 +89,15 @@ final class JournalFlowTests: XCTestCase {
         for _ in 0..<3 where !app.buttons["Preview training plan"].isHittable { app.swipeUp() }
         app.buttons["Preview training plan"].tap()
         for _ in 0..<3 where !app.buttons["Save training plan"].isHittable { app.swipeUp() }
-        app.buttons["Save training plan"].tap()
+        let save = app.buttons["Save training plan"]
+        // Even a fresh simulator can have all-day holidays on its calendar.
+        let slot = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Move to ")).firstMatch
+        for _ in 0..<24 {
+            guard !save.isEnabled, slot.exists else { break }
+            slot.tap()
+        }
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
         XCTAssertTrue(app.staticTexts["IRONMAN 70.3"].waitForExistence(timeout:5))
         app.tabBars.buttons["Plan"].tap()
         XCTAssertTrue(app.buttons["Reminders"].exists)
@@ -54,7 +112,7 @@ final class JournalFlowTests: XCTestCase {
         let budget = app.buttons["today-screen-budget"]
         for _ in 0..<3 where !budget.isHittable { app.swipeUp() }
         budget.tap()
-        XCTAssertTrue(app.navigationBars["Screen Time"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.tabBars.buttons["Shield"].isSelected)
         app.buttons["screen-time-add-task"].tap()
         app.textFields["Task title"].typeText("Finish the outline")
         app.buttons["Add"].tap()
@@ -63,12 +121,13 @@ final class JournalFlowTests: XCTestCase {
         preview.name = "LifeOS Screen Time"
         preview.lifetime = .keepAlways
         add(preview)
-        app.buttons["Done"].tap()
+        app.tabBars.buttons["Today"].tap()
         XCTAssertTrue(app.buttons["Complete Finish the outline"].waitForExistence(timeout: 4))
         app.buttons["Complete Finish the outline"].tap()
         app.tabBars.buttons["Plan"].tap()
-        app.segmentedControls.buttons["Tasks"].tap()
+        app.buttons["Plan section.Tasks"].tap()
         app.buttons["Screen Time"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Shield"].isSelected)
         XCTAssertFalse(app.buttons["Complete Finish the outline"].exists)
         XCTAssertFalse(app.buttons["Use my time"].exists)
     }
@@ -126,17 +185,17 @@ final class JournalFlowTests: XCTestCase {
         app.buttons["Complete Review proposal"].tap()
         XCTAssertTrue(app.staticTexts["Nothing left on today’s list"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Plan"].tap()
-        app.segmentedControls.buttons["Tasks"].tap()
+        app.buttons["Plan section.Tasks"].tap()
         app.buttons["Done"].tap()
         app.buttons["Reopen Review proposal"].tap()
-        app.segmentedControls.buttons["Today"].tap()
+        app.buttons["Planning lane.Today"].tap()
         app.buttons["Move Review proposal"].tap()
         app.buttons.matching(NSPredicate(format: "label == %@", "Move to Backlog")).element.tap()
         app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["Nothing left on today’s list"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Plan"].tap()
-        app.segmentedControls.buttons["Tasks"].tap()
+        app.buttons["Plan section.Tasks"].tap()
         app.buttons["Backlog"].tap()
         XCTAssertTrue(app.staticTexts["Review proposal"].exists)
     }
@@ -349,5 +408,85 @@ final class JournalFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons["Add to diary"].value as? String, "89 calories")
         app.buttons["Add to diary"].tap()
         XCTAssertTrue(app.staticTexts["Banana puree"].firstMatch.waitForExistence(timeout: 4))
+    }
+}
+
+extension JournalFlowTests {
+    func testTrainingLogAndScoreDrillDown() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        let yesterday = app.buttons["training-day-1"]
+        XCTAssertTrue(yesterday.waitForExistence(timeout: 5))
+        yesterday.tap()
+        XCTAssertTrue(yesterday.isSelected)
+        app.buttons["training-day-0"].tap()
+        let recovery = app.buttons["performance-recovery"]
+        XCTAssertEqual(recovery.label, "Recovery")
+        recovery.tap()
+        XCTAssertTrue(app.navigationBars["Recovery"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["training-target"].tap()
+        XCTAssertTrue(app.navigationBars["Strain"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["Log workout"].tap()
+        app.buttons["Save"].tap()
+        app.tabBars.buttons["Fitness"].tap()
+        app.buttons["Fitness section.History"].tap()
+        XCTAssertTrue(app.staticTexts["LifeOS workouts"].waitForExistence(timeout: 6))
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        app.buttons["Fitness section.History"].tap()
+        XCTAssertTrue(app.staticTexts["LifeOS workouts"].waitForExistence(timeout: 6))
+    }
+}
+
+extension JournalFlowTests {
+    func testBackdatedWorkoutWithEffort() {
+        let app = XCUIApplication()
+        app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        app.buttons["training-day-1"].tap()
+        app.buttons["Log workout"].tap()
+        app.buttons["45 min"].tap()
+        let effort = app.buttons["Effort 7 of 10"]
+        XCTAssertFalse(effort.isSelected)
+        effort.tap()
+        XCTAssertTrue(effort.isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Workout log"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Activities"].waitForExistence(timeout: 5))
+        let entry = app.buttons.containing(.staticText, identifier: "Effort 7/10").firstMatch
+        XCTAssertTrue(entry.exists)
+        XCTAssertTrue(entry.staticTexts["45 min"].exists)
+        app.buttons["training-day-0"].tap()
+        XCTAssertFalse(entry.exists)
+        app.buttons["Fitness section.History"].tap()
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+    }
+
+    func testLogStrengthSets() {
+        let app = XCUIApplication()
+        app.launchEnvironment["SAVOR_UI_TEST"] = UUID().uuidString
+        app.launch()
+        app.tabBars.buttons["Fitness"].tap()
+        app.buttons["Log workout"].tap()
+        app.buttons["workout-type"].tap()
+        app.buttons["Strength"].firstMatch.tap()
+        app.buttons["Add exercise"].tap()
+        let exercise = app.textFields["Exercise name"]
+        XCTAssertTrue(exercise.waitForExistence(timeout: 5))
+        exercise.tap()
+        exercise.typeText("Row")
+        app.buttons["Save"].tap()
+        app.buttons["Fitness section.History"].tap()
+        XCTAssertTrue(app.staticTexts["LifeOS workouts"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "3 sets · 24 reps").firstMatch.exists)
     }
 }

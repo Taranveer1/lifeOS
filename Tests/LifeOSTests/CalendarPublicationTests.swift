@@ -65,14 +65,14 @@ final class CalendarPublicationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let workspace = try Workspace(directory)
-        let habit = try workspace.write(Item(kind: .habit, title: "Walk", date: .now, repeatRule: .daily))
+        let event = try workspace.write(Item(kind: .event, title: "Walk", date: .now))
         let native = Item(kind: .task, title: "Read", date: .now, apple: AppleRef(identifier: "native", external: "uid", calendarID: "reminders"))
         let apple = PublicationFixture()
         apple.records = [native]
-        let planner = Planner(demo: true, directory: directory, appleService: apple, examples: false)
+        let planner = Planner(demo: true, directory: directory, appleService: apple, appleServices: AppleService.allCases, examples: false)
         await planner.finishRefresh()
         XCTAssertTrue(apple.entries.isEmpty)
-        let backfill = expectation(description: "Publish existing habit and task")
+        let backfill = expectation(description: "Publish existing event and task")
         backfill.expectedFulfillmentCount = 2
         apple.onPublish = { _ in backfill.fulfill() }
         planner.setCalendarPlanSyncEnabled(true)
@@ -83,14 +83,14 @@ final class CalendarPublicationTests: XCTestCase {
         XCTAssertTrue(planner.setPlannedDay(Item.dayKey(tomorrow), for: native.id))
         await fulfillment(of: [planned], timeout: 5)
         apple.onPublish = nil
-        let completed = expectation(description: "Withdraw completed task but retain habit series")
+        let completed = expectation(description: "Withdraw completed task but retain local event")
         completed.expectedFulfillmentCount = 2
         apple.onRemove = { _ in completed.fulfill() }
         planner.toggle(try XCTUnwrap(planner.active.first { $0.id == native.id }), selectSaved: false)
         await fulfillment(of: [completed], timeout: 5)
-        XCTAssertEqual(apple.entries.values.map(\.itemID), [habit.id])
+        XCTAssertEqual(apple.entries.values.map(\.itemID), [event.id])
         planner.setCalendarPlanSyncEnabled(false)
-        XCTAssertTrue(planner.remove(habit))
+        XCTAssertTrue(planner.remove(event))
         XCTAssertEqual(planner.calendarPlanSyncStatus, "Paused")
         XCTAssertThrowsError(try planner.syncPlannerCalendarNow())
         XCTAssertEqual(apple.entries.count, 1)

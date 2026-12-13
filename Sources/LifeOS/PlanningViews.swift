@@ -59,7 +59,7 @@ struct FindTimeView: View {
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text("Duration").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                     Picker("Duration", selection: $minutes) {
-                                        ForEach(Array(Set([15, 30, 45, 60, 90, 120, request.duration ?? 45])).sorted(), id: \.self) { Text("\($0) min").tag($0) }
+                                        ForEach(Array(Set([15, 30, 45, 60, 90, 120, request.duration ?? 45])).sorted(), id: \.self) { Text(plannerDuration(minutes: $0)).tag($0) }
                                     }.pickerStyle(.segmented).labelsHidden()
                                 }
                                 Toggle("Show all hours", isOn: $allHours)
@@ -132,50 +132,6 @@ struct FindTimeView: View {
                 }
             }
         }.onChange(of:day) { _,focus in planner.refresh(focus:focus) }
-    }
-}
-
-struct DailyReviewView: View {
-    @EnvironmentObject private var planner: Planner
-    @State private var scheduling: ScheduleRequest?
-    @State private var issue: String?
-    let day: Date
-    var body: some View {
-        let tasks = planner.reviewItems(on:day)
-        VStack(alignment: .leading, spacing: 0) {
-            PlannerSheetHeader(title: "Daily review", icon: "sun.horizon", subtitle: day.formatted(date: .complete, time: .omitted), escapeCloses: true)
-            if tasks.isEmpty {
-                ContentUnavailableView("Review complete", systemImage: "checkmark.circle",
-                    description: Text("You’ve worked through this day’s unfinished tasks."))
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(tasks) { task in
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text(task.title).font(.system(size: 16, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                                if let due = task.date {
-                                    Label("Due " + due.formatted(date: .abbreviated, time: task.allDay ? .omitted : .shortened), systemImage: "calendar")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                HStack(spacing: 6) {
-                                    Button("Done") {
-                                        var done = task; done.completed = true
-                                        if !planner.save(done, original: task, destination: task.apple?.calendarID) { issue = planner.message }
-                                    }.disabled(task.readOnly)
-                                    Button("Find another time") { scheduling = ScheduleRequest(taskID: task.id, reviewDate: day) }
-                                    Button("Leave in Inbox") {
-                                        do { try planner.markInbox(task.id, included: true, reviewedOn: day) }
-                                        catch { issue = error.localizedDescription }
-                                    }.accessibilityIdentifier("review-inbox-" + task.id.uuidString)
-                                }.buttonStyle(PlannerActionStyle())
-                            }.plannerCard()
-                        }
-                    }.padding(16)
-                }
-            }
-            if let issue { Text(issue).font(.callout).foregroundStyle(.red).padding(12) }
-        }.background(soft.opacity(0.6)).plannerSheetSize(width: 500, height: 470).modifier(PlannerSurface())
-        .sheet(item:$scheduling) { FindTimeView(request:$0) }
     }
 }
 

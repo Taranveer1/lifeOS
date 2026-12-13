@@ -5,7 +5,7 @@ final class TaskVisibilityTests: XCTestCase {
     @MainActor private func makePlanner(apple: TestApple? = nil) -> Planner {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        return Planner(demo: true, directory: url, appleService: apple, examples: false)
+        return Planner(demo: true, directory: url, appleService: apple, appleServices: AppleService.allCases, examples: false)
     }
 
     @MainActor func testNewReminderStaysVisibleDuringDelayedListRefresh() async throws {

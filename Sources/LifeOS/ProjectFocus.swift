@@ -35,26 +35,54 @@ struct TimeBudget {
 
 extension Planner {
     func addMenuTask(_ input: String, now: Date = .now) throws -> String {
-        try quickTask(input, now: now, inbox: false)
+        try quickTask(input, now: now, inbox: false).title
     }
 
     func addInboxTask(_ input: String, now: Date = .now) throws -> String {
-        try quickTask(input, now: now, inbox: true)
+        try quickTask(input, now: now, inbox: true).title
     }
 
-    private func quickTask(_ input: String, now: Date, inbox: Bool) throws -> String {
-        let parsed = CaptureParser.parse(input, now: now)
+    func addBacklogTask(_ input: String, folder: String = "", lane: PlanningLane = .backlog) throws -> String {
+        try captureBoardTask(input, folder: folder, lane: lane).title
+    }
+
+    func captureBoardTask(_ input: String, folder: String, lane: PlanningLane, minutes: Int? = nil, notes: String = "", due: Date? = nil, allDay: Bool = true, clearDue: Bool = false, repeatRule: RepeatRule = .none) throws -> Item {
+        let now = Date.now
+        let placement: BoardPlacement? = lane == .week ? .week(Item.dayKey(PlanningLane.weekStart(now))) : lane == .backlog ? .backlog : nil
+        return try quickTask(input, now: now, inbox: lane == .backlog, placement: placement, folder: folder, boardLane: lane, minutes: minutes, notes: notes, due: due, allDay: allDay, clearDue: clearDue, repeatRule: repeatRule)
+
+    }
+
+    private func quickTask(_ input: String, now: Date, inbox: Bool, placement: BoardPlacement? = nil, folder: String = "", boardLane: PlanningLane? = nil, minutes: Int? = nil, notes: String = "", due: Date? = nil, allDay: Bool = true, clearDue: Bool = false, repeatRule: RepeatRule = .none) throws -> Item {
+        var title = input
+        var estimate: Int?
+        if boardLane != nil,
+           let match = input.wholeMatch(of: #/(?i)(.+?)\s+(?:(\d{1,3})\s*(?:hours?|hrs?|h))?\s*(?:(\d{1,3})\s*(?:minutes?|mins?|m))?\s*/#),
+           match.2 != nil || match.3 != nil {
+            let minutes = (match.2.flatMap { Int($0) } ?? 0) * 60 + (match.3.flatMap { Int($0) } ?? 0)
+            if minutes > 0 { estimate = minutes; title = String(match.1) }
+        }
+        let parsed = CaptureParser.parse(title, now: now)
         guard !parsed.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PlannerError.message("Enter a task name.") }
-        let date = parsed.date ?? (inbox ? nil : now)
-        var task = Item(kind: .task, title: parsed.title, date: date.map { parsed.hasTime ? $0 : Calendar.current.startOfDay(for: $0) }, allDay: date != nil && !parsed.hasTime, tags: parsed.tags)
+        let date = due ?? (clearDue ? nil : parsed.date) ?? ((inbox || boardLane != nil) && repeatRule == .none ? nil : now)
+        let timed = due != nil ? !allDay : parsed.hasTime
+        var task = Item(kind: .task, title: parsed.title, date: date.map { timed ? $0 : Calendar.current.startOfDay(for: $0) }, allDay: date != nil && !timed, tags: parsed.tags)
         if inbox { task.inboxOverride = true }
-        let target = captureListID ?? destinations[.reminders]
+        task.repeatRule = repeatRule
+        task.body = notes
+        task.estimatedMinutes = minutes ?? estimate
+        task.boardPlacement = placement
+        if boardLane == .today { task.plannedDay = Item.dayKey(now) }
+        task.folder = folder
+        let isShared = sharedLists.contains { $0.name == folder }
+        let target = isShared ? nil : captureListID ?? destinations[.reminders]
         guard save(task, original: nil, destination: target, selectSaved: false) else {
             let issue = message ?? "The task could not be saved."
             message = nil
             throw PlannerError.message(issue)
         }
-        return task.title
+        guard let saved = storedRecord(id: task.id) else { throw PlannerError.message("The saved task could not be loaded.") }
+        return saved
     }
 
     func setEstimate(_ minutes: Int?, for id: UUID) throws {
@@ -64,6 +92,7 @@ extension Planner {
         if let minutes, minutes <= 0 { throw PlannerError.message("Enter a positive estimate in minutes.") }
         task.estimatedMinutes = minutes
         try workspace.write(task)
+        outboundHooks.enqueue(.updated, item: task, workspace: workspacePath)
         reloadDisk()
     }
 

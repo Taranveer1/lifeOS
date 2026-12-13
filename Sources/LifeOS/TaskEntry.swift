@@ -31,7 +31,7 @@ struct TaskEntryBar: View {
                     .buttonStyle(.plain).foregroundStyle(muted).fixedSize()
                     .accessibilityIdentifier("tasks-schedule")
                 if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button("Add", action: add).buttonStyle(.borderedProminent).controlSize(.small)
+                    Button("Add", action: add).buttonStyle(PlannerActionStyle(primary: true)).controlSize(.small)
                 }
             }.padding(.horizontal, 12).frame(height: 41)
                 .background(soft, in: RoundedRectangle(cornerRadius: 11))
@@ -72,5 +72,109 @@ struct TaskEntryBar: View {
             text = ""
             focused = true
         }
+    }
+}
+
+struct BacklogEntry: View {
+    @EnvironmentObject private var planner: Planner
+    @Binding var text: String
+    var autofocus: Bool
+    var placeholder = "Task name"
+    var folder = ""
+    var lane: PlanningLane = .backlog
+    var boardCapture = false
+    @State private var minutes: Int?
+    @State private var due: Date?
+    @State private var allDay = true
+    @State private var cleared = false
+    @State private var repeatRule = RepeatRule.none
+    @StateObject private var dictation = TaskDictation()
+    var saved: (Item) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 9) {
+                if boardCapture { Image(systemName: "plus.circle.fill").foregroundStyle(coral).font(.title3) }
+                TextField(placeholder, text: $text).textFieldStyle(.plain).font(.system(size: 13))
+                    .focused($focused).onSubmit(add)
+                    .accessibilityIdentifier(boardCapture ? "board-backlog-input" : "task-entry-input")
+                Button {
+                    if dictation.listening { dictation.stop() }
+                    else {
+                        let prefix = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Task { await dictation.start { words in
+                            text = prefix.isEmpty ? words : prefix + " " + words
+                        } onError: { planner.message = $0 } }
+                    }
+                } label: { Image(systemName: dictation.listening ? "stop.circle.fill" : "mic") }
+                    .buttonStyle(.plain).accessibilityLabel(dictation.listening ? "Stop dictation" : "Dictate task")
+                if boardCapture && text.isEmpty {
+                    Text("⌘N").font(.caption.monospaced()).foregroundStyle(muted).accessibilityHidden(true)
+                } else {
+                    Button("Add", action: add).buttonStyle(PlannerActionStyle(primary: true))
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.padding(.horizontal, boardCapture ? 12 : 8).frame(height: boardCapture ? 40 : 34).background(boardCapture ? ink.opacity(0.035) : soft, in: RoundedRectangle(cornerRadius: 9))
+                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(focused ? coral.opacity(0.65) : ink.opacity(0.12)).allowsHitTesting(false) }
+            TaskCaptureMetadata(minutes: $minutes, date: $due, allDay: $allDay, clearedDate: $cleared, repeatRule: $repeatRule)
+        }
+            .onChange(of: planner.backlogCapture, initial: true) { _, requested in
+                if boardCapture && requested { focused = true; planner.backlogCapture = false }
+            }
+            .onAppear { if autofocus { focused = true } }
+            .onDisappear { dictation.stop() }
+    }
+
+    private func add() {
+        do {
+            let task = try planner.captureBoardTask(text, folder: folder, lane: lane, minutes: minutes, due: due, allDay: allDay, clearDue: cleared, repeatRule: repeatRule)
+            dictation.stop()
+            text = ""
+            focused = true
+            minutes = nil; due = nil; allDay = true; cleared = false; repeatRule = .none
+            saved(task)
+        } catch { planner.message = error.localizedDescription }
+    }
+}
+
+struct LaneTaskComposer: View {
+    @EnvironmentObject private var planner: Planner
+    @Environment(\.dismiss) private var dismiss
+    let lane: PlanningLane
+    let folder: String
+    let saved: (Item) -> Void
+    @State private var title = ""
+    @State private var minutes: Int?
+    @State private var due: Date?
+    @State private var allDay = true
+    @State private var cleared = false
+    @State private var repeatRule = RepeatRule.none
+    @State private var notes = ""
+    @State private var error = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(lane.rawValue).font(.caption.weight(.semibold)).foregroundStyle(muted)
+            TextField("Task name", text: $title).textFieldStyle(.plain).font(.title3).focused($focused).onSubmit(save)
+            TaskEstimateControls(minutes: $minutes)
+            Divider()
+            TaskDueControls(date: $due, allDay: $allDay, clearedDate: $cleared, repeatRule: $repeatRule)
+            Divider()
+            TextField("Add notes…", text: $notes, axis: .vertical).textFieldStyle(.plain).lineLimit(1...4)
+            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red) }
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Add task", action: save).keyboardShortcut(.defaultAction)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(16).frame(width: 340).onAppear { focused = true }
+    }
+
+    private func save() {
+        do { saved(try planner.captureBoardTask(title, folder: folder, lane: lane, minutes: minutes, notes: notes, due: due, allDay: allDay, clearDue: cleared, repeatRule: repeatRule)) }
+        catch { self.error = error.localizedDescription }
     }
 }

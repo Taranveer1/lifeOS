@@ -209,6 +209,7 @@ struct CoachView: View {
   @State private var sharing = false
   @State private var sharePlan = false
   @State private var healthPeriod = 1
+  @AppStorage("SavorWeightUnit") private var pounds = false
   @State private var image: UIImage?
   @State private var picker: PhotosPickerItem?
   @State private var reply: CoachAPI.Reply?
@@ -227,7 +228,7 @@ struct CoachView: View {
       let values = (health.trends[name] ?? []).filter { $0.date >= cutoff }
       guard !values.isEmpty else { return nil }
       let mean = values.reduce(0) { $0 + $1.value } / Double(values.count)
-      return "\(name): \(mean.amount) \(HealthMetric.unit(name)) (\(values.count) recorded days)"
+      return "\(name): \(HealthMetric.formatted(mean, for: name, pounds: pounds)) (average of \(values.count) recorded \(values.count == 1 ? "day" : "days"))"
     }.joined(separator: "\n")
   }
   var upcoming: [PlanBlock] {
@@ -239,6 +240,9 @@ struct CoachView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
+          if !mealMode {
+            LifeOSBriefCard()
+          }
           if !configured {
             Button("Connect your Claude key") { settings = true }.buttonStyle(SolidButton())
           }
@@ -247,6 +251,20 @@ struct CoachView: View {
               ? "Describe your meal and any measured grams"
               : "What would you like to plan or understand?", text: $prompt, axis: .vertical
           ).lineLimit(2...5).panel()
+          if !mealMode && prompt.isEmpty && reply == nil {
+            ScrollView(.horizontal, showsIndicators: false) {
+              HStack(spacing: 8) {
+                ForEach(["Plan my afternoon", "How’s my recovery?", "Macro check", "Best workout window"], id: \.self) { idea in
+                  Button(idea) { prompt = idea }
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 12).frame(minHeight: 34)
+                    .foregroundStyle(Ink.text)
+                    .background(Ink.raised, in: Capsule())
+                    .buttonStyle(.plain)
+                }
+              }
+            }
+          }
           if mealMode {
             HStack {
               Button("Photograph meal", systemImage: "camera") {
@@ -276,10 +294,7 @@ struct CoachView: View {
           } else {
             Toggle("Include health summary", isOn: $sharing)
             if sharing {
-              Picker("Summary", selection: $healthPeriod) {
-                Text("Today").tag(1)
-                Text("7-day average").tag(7)
-              }.pickerStyle(.segmented)
+              PillSegmentedBar(title: "Summary period", options: [("Today", 1), ("7-day average", 7)], selection: $healthPeriod)
               Text(healthContext.isEmpty ? "No shared readings in this period." : healthContext)
                 .font(.footnote).panel()
             }
@@ -391,7 +406,7 @@ struct CoachView: View {
   @ViewBuilder private func scheduleReview(_ b: PlanBlock) -> some View {
     Text(b.title).font(.headline)
     if let previous {
-      Text("Currently \(previous.start.formatted()) · \(previous.minutes) min").font(.caption)
+      Text("Currently \(previous.start.formatted()) · \(ActivityStore.duration(Double(previous.minutes)))").font(.caption)
     }
     if slots.isEmpty {
       Text("No open slot in the next eight days. Try a different time or duration.")
@@ -410,7 +425,7 @@ struct CoachView: View {
         }
       }
       ForEach(slots, id: \.self) { date in
-        Button("Schedule \(date.formatted()) · \(b.minutes) min") {
+        Button("Schedule \(date.formatted()) · \(ActivityStore.duration(Double(b.minutes)))") {
           var candidate = b
           candidate.start = date
           do {

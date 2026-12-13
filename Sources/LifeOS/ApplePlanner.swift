@@ -79,6 +79,7 @@ enum AppleService: String, CaseIterable, Identifiable {
         }
         if let reminder = native as? EKReminder {
             item.completed = reminder.isCompleted
+            item.completedAt = reminder.completionDate
             item.priority = reminder.priority
             if let due = reminder.dueDateComponents {
                 var calendar = due.calendar ?? Calendar.current
@@ -116,7 +117,7 @@ enum AppleService: String, CaseIterable, Identifiable {
                     store.fetchReminders(matching: predicate) { continuation.resume(returning: $0) }
                 }
                 guard let values else { throw PlannerError.message("Reminders could not be refreshed.") }
-                output += values.map { wrap($0) }
+                output += values.filter { $0.url?.scheme != "lifeos-task" }.map { wrap($0) }
             }
         }
         // Separate copied events with the same external UID across selected calendars.

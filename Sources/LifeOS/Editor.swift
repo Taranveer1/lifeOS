@@ -92,7 +92,7 @@ struct EditItemView: View {
                         Picker("Alert", selection: $item.notificationMinutes) {
                             Text("None").tag(Int?.none)
                             ForEach(Array(Set([0,5,10,15,30,60,1440] + [item.notificationMinutes].compactMap { $0 })).sorted(), id: \.self) { minute in
-                                Text(minute == 0 ? "At time of item" : "\(minute) minutes before").tag(Optional(minute))
+                                Text(minute == 0 ? "At time of item" : "\(plannerDuration(minutes: minute)) before").tag(Optional(minute))
                             }
                         }
                     }
@@ -130,26 +130,6 @@ struct EditItemView: View {
     }
     @ViewBuilder private var organizationFields: some View {
         HStack { TextField("Folder", text: $item.folder); TextField("Tags, separated by commas", text: $tags) }
-        if item.kind == .collection {
-            Text("Collection properties").font(.headline)
-            ForEach(item.columns ?? [], id: \.self) { Text($0) }
-            HStack { TextField("New property name", text: $column); Button("Add property") {
-                if !(item.columns ?? []).contains(column) { item.columns = (item.columns ?? []) + [column] }; column = ""
-            }.disabled(column.isEmpty) }
-        } else {
-            Picker("Collection", selection: $item.collectionID) {
-                Text("None").tag(UUID?.none)
-                ForEach(planner.active.filter { $0.kind == .collection }) { Text($0.title).tag(Optional($0.id)) }
-            }
-            if let collection = planner.active.first(where: { $0.id == item.collectionID }) {
-                ForEach(collection.columns ?? [], id: \.self) { field in
-                    TextField(field, text: Binding(get: { item.properties?[field] ?? "" }, set: { value in
-                        var props = item.properties ?? [:]; props[field] = value; item.properties = props
-                    }))
-                }
-            }
-        }
-        Toggle("Favorite", isOn: $item.starred)
     }
     @ViewBuilder private var subtaskFields: some View {
         ForEach($item.subtasks) { $sub in

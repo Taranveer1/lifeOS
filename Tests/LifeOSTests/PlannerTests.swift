@@ -45,7 +45,7 @@ final class PlannerTests: XCTestCase {
     }
     @MainActor func testNativeRoundTripsKeepOneItemAndItsLinks() async throws {
         let apple = TestApple(); let url = try folder()
-        let p = Planner(demo:true,directory:url,appleService:apple,examples:false)
+        let p = Planner(demo:true,directory:url,appleService:apple, appleServices: AppleService.allCases,examples:false)
         await p.connect(.calendar); await p.connect(.reminders); await p.finishRefresh()
         let note = Item(kind:.note,title:"Kickoff notes")
         XCTAssertTrue(p.save(note,original:nil,destination:nil))
@@ -65,7 +65,7 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(apple.records.first(where:{ $0.kind == .task })!.completed)
         let i = apple.records.firstIndex(where:{ $0.kind == .task })!
         apple.records[i].completed = false
-        let reopened = Planner(demo:true,directory:url,appleService:apple,examples:false)
+        let reopened = Planner(demo:true,directory:url,appleService:apple, appleServices: AppleService.allCases,examples:false)
         await reopened.finishRefresh()
         XCTAssertEqual(reopened.active.filter { $0.kind == .task }.count,1)
         XCTAssertFalse(reopened.active.first(where:{ $0.kind == .task })!.completed)
@@ -174,7 +174,7 @@ extension PlannerTests {
 
     @MainActor func testBookAndMoveAWorkBlockWithoutWritingTheReminder() async throws {
         let service = TestApple(), dir = try folder()
-        let planner = Planner(demo:true,directory:dir,appleService:service,examples:false)
+        let planner = Planner(demo:true,directory:dir,appleService:service, appleServices: AppleService.allCases,examples:false)
         await planner.connect(.calendar); await planner.connect(.reminders); await planner.finishRefresh()
         let today = Calendar.current.startOfDay(for:.now)
         let day = Calendar.current.date(byAdding:.day,value:2,to:today)!
@@ -202,7 +202,7 @@ extension PlannerTests {
 
     @MainActor func testCaptureInboxAndDailyReviewPersistWithoutChangingAppleFields() async throws {
         let service = TestApple(), dir = try folder()
-        let planner = Planner(demo:true,directory:dir,appleService:service,examples:false)
+        let planner = Planner(demo:true,directory:dir,appleService:service, appleServices: AppleService.allCases,examples:false)
         await planner.connect(.reminders)
         defer { planner.setCaptureList(nil) }
         planner.setCaptureList("reminders")
@@ -215,7 +215,7 @@ extension PlannerTests {
         XCTAssertFalse(planner.reviewItems(on:.now).contains { $0.id == task.id })
         planner.navigate(.inbox); XCTAssertTrue(planner.visible.contains { $0.id == task.id })
         XCTAssertEqual(service.records[0],original)
-        let next = Planner(demo:true,directory:dir,appleService:service,examples:false); await next.finishRefresh()
+        let next = Planner(demo:true,directory:dir,appleService:service, appleServices: AppleService.allCases,examples:false); await next.finishRefresh()
         XCTAssertEqual(next.captureListID,"reminders"); XCTAssertNotNil(next.lastRefresh["reminders"])
         XCTAssertFalse(next.reviewItems(on:.now).contains { $0.id == task.id })
         try next.markInbox(task.id,included:false); next.navigate(.inbox)
@@ -274,7 +274,7 @@ extension PlannerTests {
 
     @MainActor func testEstimateSurvivesAppleRefreshWithoutWritingToReminders() async throws {
         let service = TestApple(), dir = try folder()
-        let planner = Planner(demo:true,directory:dir,appleService:service,examples:false)
+        let planner = Planner(demo:true,directory:dir,appleService:service, appleServices: AppleService.allCases,examples:false)
         await planner.connect(.reminders); await planner.finishRefresh()
         let task = Item(kind:.task,title:"Reply",date:Date.now.addingTimeInterval(3600))
         XCTAssertTrue(planner.save(task,original:nil,destination:"reminders")); await planner.finishRefresh()
@@ -283,7 +283,7 @@ extension PlannerTests {
         planner.refresh(); await planner.finishRefresh()
         XCTAssertEqual(planner.active.first?.estimatedMinutes,20)
         XCTAssertEqual(service.records,original)
-        let reopened = Planner(demo:true,directory:dir,appleService:service,examples:false)
+        let reopened = Planner(demo:true,directory:dir,appleService:service, appleServices: AppleService.allCases,examples:false)
         await reopened.finishRefresh()
         XCTAssertEqual(reopened.active.first?.estimatedMinutes,20)
         try reopened.setEstimate(nil,for:task.id)

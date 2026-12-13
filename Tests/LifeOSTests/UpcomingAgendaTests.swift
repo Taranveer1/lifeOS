@@ -45,19 +45,13 @@ final class UpcomingAgendaTests: XCTestCase {
         XCTAssertEqual(block.length, 60)
     }
 
-    @MainActor func testHabitCheckOffUsesTheDisplayedDay() throws {
+    @MainActor func testLegacyRecordsStayOnDiskOutsideThePlanner() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
+        let workspace = try Workspace(folder)
+        let habit = try workspace.write(Item(kind: .habit, title: "Read", date: .now, repeatRule: .daily))
         let planner = Planner(demo: true, directory: folder, examples: false)
-        let today = Calendar.current.startOfDay(for: .now)
-        let next = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: today))
-        let habit = Item(kind: .habit, title: "Read", date: today, repeatRule: .daily)
-        XCTAssertTrue(planner.save(habit, original: nil, destination: nil))
-        planner.navigate(.upcoming)
-        planner.toggle(try XCTUnwrap(planner.storedRecord(id: habit.id)), on: next)
-        let days = AgendaDay.nextMonth(from: today, items: planner.active, kind: .habit, includeCompleted: false)
-        XCTAssertEqual(days[0].items.map(\.id), [habit.id])
-        XCTAssertTrue(days[1].items.isEmpty)
-        XCTAssertEqual(days[2].items.map(\.id), [habit.id])
+        XCTAssertFalse(planner.items.contains { $0.id == habit.id })
+        XCTAssertEqual(planner.storedRecord(id: habit.id), habit)
     }
 }

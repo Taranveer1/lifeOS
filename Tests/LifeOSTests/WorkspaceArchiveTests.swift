@@ -69,3 +69,35 @@ final class WorkspaceArchiveTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target), localData)
     }
 }
+
+extension WorkspaceArchiveTests {
+    @MainActor func testBackupRestoresFocusOnceAndIncludesConflictingTasks() throws {
+        let root = try temporaryDirectory()
+        let source = try Workspace(root.appendingPathComponent("source"))
+        let attachment = Attachment(name: "original.txt")
+        let bytes = Data("original".utf8)
+        try bytes.write(to: source.assets.appendingPathComponent(attachment.filename))
+        let task = try source.write(Item(kind: .task, title: "Work", attachments: [attachment]))
+        var next = task
+        next.attachments = []
+        next.title = "Newer"
+        try source.write(next)
+        XCTAssertThrowsError(try source.write(task))
+        let session = RecordedSession(taskID: task.id, title: task.title, phase: .focus, started: .now.addingTimeInterval(-60), ended: .now, seconds: 60)
+        let url = root.appendingPathComponent("backup")
+        try source.exportArchive(to: url, sessions: [session], priority: [task.id])
+        let dest = try Workspace(root.appendingPathComponent("target"))
+        XCTAssertThrowsError(try dest.importArchive(from: url) { _ in throw CancellationError() })
+        XCTAssertTrue(try dest.read().isEmpty)
+        let restored = dest.assets.appendingPathComponent(attachment.filename)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: restored.path))
+        let planner = Planner(demo: true, directory: dest.url, examples: false)
+        for _ in 0..<2 { planner.restoreMetadata(try dest.importArchive(from: url)) }
+        XCTAssertEqual(try Data(contentsOf: restored), bytes)
+        XCTAssertEqual(planner.focus.log.sessions?.count, 1)
+        XCTAssertEqual(planner.focus.log.seconds[task.id], 60)
+        XCTAssertEqual(planner.boardPriority, [task.id])
+        let copies = try FileManager.default.contentsOfDirectory(atPath: dest.url.appendingPathComponent("Recovered Edits").path)
+        XCTAssertEqual(copies.count, 1)
+    }
+}

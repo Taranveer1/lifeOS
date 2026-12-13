@@ -5,114 +5,120 @@ struct LauncherView: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var query = ""
-    @State private var kind: ItemKind
     @State private var highlighted = 0
+    let initialKind: ItemKind
+    var newList: () -> Void = {}
 
-    init(initialKind: ItemKind) { _kind = State(initialValue: initialKind) }
+    private enum Result: Hashable {
+        case scope(String), create(ItemKind, String), list(String), item(UUID), newList, reports, library
+    }
+    private struct Row {
+        let action: Result
+        let title: String
+        let detail: String
+        let icon: String
+    }
 
-    // "new event tomorrow at 10 Design review" and the Event button build the same draft.
-    private var command: (kind: ItemKind, input: String) {
-        let words = query.split(maxSplits: 2, whereSeparator: \.isWhitespace)
-        guard words.count >= 2, words[0].lowercased() == "new",
-              let explicitKind = ItemKind(rawValue: words[1].lowercased()) else { return (kind, query) }
-        return (explicitKind, words.count == 3 ? String(words[2]) : "")
+    private var results: [Row] {
+        let input = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = input.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+        let scope = parts.first.map(String.init)?.lowercased() ?? ""
+        let filtered = ["/lists", "/tasks", "/done"].contains(scope)
+        let term = filtered ? (parts.count > 1 ? String(parts[1]) : "") : input
+        var rows: [Row] = []
+        if scope.hasPrefix("/") && !filtered {
+            return ["/lists", "/tasks", "/done"].filter { $0.hasPrefix(scope) }.map {
+                Row(action: .scope($0), title: $0, detail: "Search scope", icon: "magnifyingglass")
+            }
+        }
+        if input.isEmpty {
+            rows = [Row(action: .create(.task, ""), title: "Add new task", detail: "", icon: "plus"),
+                    Row(action: .newList, title: "Add new list", detail: "", icon: "folder.badge.plus"),
+                    Row(action: .reports, title: "Go to Reports", detail: "", icon: "chart.bar")]
+        }
+        if !input.isEmpty && (!filtered || scope == "/lists") {
+            if scope == "/lists" && term.isEmpty || input.lowercased() == "all lists" {
+                rows.append(Row(action: .library, title: "Open list library", detail: "", icon: "square.grid.2x2"))
+            }
+            rows += planner.folderNames.filter { term.isEmpty || $0.localizedCaseInsensitiveContains(term) }.prefix(15).map {
+                Row(action: .list($0), title: $0, detail: "List", icon: "list.bullet")
+            }
+        }
+        if scope != "/lists" {
+            let matches = planner.active.filter { item in
+                if scope == "/done" && (item.kind != .task || !item.completed) { return false }
+                if scope == "/tasks" && (item.kind != .task || item.completed) { return false }
+                return term.isEmpty || planner.matches(item, term)
+            }.sorted { $0.modified > $1.modified }
+            rows += matches.prefix(input.isEmpty ? 5 : 35).map {
+                Row(action: .item($0.id), title: $0.title, detail: $0.completed ? "Done" : $0.folder.isEmpty ? $0.kind.label : $0.folder, icon: $0.kind.symbol)
+            }
+        }
+        if !input.isEmpty && !filtered {
+            let words = input.split(maxSplits: 2, whereSeparator: \.isWhitespace)
+            let kind = words.count >= 2 && words[0].lowercased() == "new" ? ItemKind(rawValue: words[1].lowercased()) : nil
+            let explicit = kind.map(ItemKind.supported.contains) == true
+            let type = explicit ? kind! : initialKind
+            let text = explicit ? (words.count == 3 ? String(words[2]) : "") : input
+            let row = Row(action: .create(type, text), title: text.isEmpty ? "New " + type.rawValue : "Create “" + text + "”", detail: type.label, icon: "plus")
+            if explicit { rows.insert(row, at: 0) } else { rows.append(row) }
+        }
+        return rows
     }
 
     var body: some View {
-        let command = command
-        let draft = planner.captureDraft(command.kind, input: command.input).item
-        let matches = Array(planner.active.filter { planner.matches($0, query) }
-            .sorted { $0.modified > $1.modified }.prefix(30))
+        let rows = results
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.65))
-                TextField("Search or create…", text: $query)
-                    .font(.system(size: 20, weight: .medium)).textFieldStyle(.plain)
-                    .focused($focused).onSubmit { runSelection(matches) }
-                    .onKeyPress(.downArrow) { highlighted = min(matches.count, highlighted + 1); return .handled }
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(muted)
+                TextField("Search tasks, lists, or type /", text: $query).textFieldStyle(.plain).font(.title3)
+                    .focused($focused).onSubmit { if rows.indices.contains(highlighted) { run(rows[highlighted].action) } }
+                    .onKeyPress(.downArrow) { highlighted = min(max(0, rows.count - 1), highlighted + 1); return .handled }
                     .onKeyPress(.upArrow) { highlighted = max(0, highlighted - 1); return .handled }
-                Button("esc") { dismiss() }.keyboardShortcut(.cancelAction)
-                    .buttonStyle(.plain).font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.65)).padding(.horizontal, 6).padding(.vertical, 4)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 4))
-            }.padding(.horizontal, 20).frame(height: 60)
-            HStack(spacing: 6) {
-                ForEach(ItemKind.allCases) { option in
-                    Button {
-                        query = command.input
-                        kind = option
-                        highlighted = 0
-                        focused = true
-                    } label: {
-                        Label(option.label, systemImage: option.symbol)
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .foregroundStyle(command.kind == option ? .white : .white.opacity(0.7))
-                            .background(command.kind == option ? coral.opacity(0.86) : .white.opacity(0.075), in: Capsule())
-                    }.buttonStyle(.plain).accessibilityAddTraits(command.kind == option ? .isSelected : [])
-                }
-            }.padding(.horizontal, 18).padding(.bottom, 15)
-            Divider().overlay(.white.opacity(0.08))
-            ScrollViewReader { scroll in
+                Button("Esc") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.plain).foregroundStyle(muted)
+            }.padding(16)
+            Divider()
+            ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        sectionLabel("Create")
-                        Button { planner.prepareCapture(command.kind, input: command.input) } label: {
-                            HStack(spacing: 11) {
-                                Image(systemName: command.kind.symbol).foregroundStyle(coral)
-                                    .frame(width: 32, height: 32).background(coral.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(draft.title.isEmpty ? "New " + command.kind.rawValue : draft.title)
-                                        .font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                                    if draft.date != nil || !draft.tags.isEmpty {
-                                        HStack(spacing: 8) {
-                                            if let date = draft.date {
-                                                Label(date.formatted(date: .abbreviated, time: draft.allDay ? .omitted : .shortened), systemImage: "calendar")
-                                            }
-                                            if !draft.tags.isEmpty { Text(draft.tags.map { "#" + $0 }.joined(separator: " ")) }
-                                        }.font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-                                    }
-                                }
-                                Spacer()
-                                Image(systemName: "return").foregroundStyle(.white.opacity(0.5))
-                            }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.white.opacity(highlighted == 0 ? 0.12 : 0.05), in: RoundedRectangle(cornerRadius: 10))
-                        }.buttonStyle(.plain).id(0)
-                        if !matches.isEmpty {
-                            sectionLabel(query.isEmpty ? "Recent" : "Results")
-                            ForEach(Array(matches.enumerated()), id: \.element.id) { index, item in
-                                Button { open(item) } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: item.kind.symbol).frame(width: 22).foregroundStyle(.white.opacity(0.55))
-                                        Text(item.title).lineLimit(1)
-                                        Spacer()
-                                        Text(item.kind.label).foregroundStyle(.white.opacity(0.5)).font(.caption)
-                                    }.padding(.horizontal, 10).frame(height: 32).contentShape(Rectangle())
-                                        .background(.white.opacity(highlighted == index + 1 ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7))
-                                }.buttonStyle(.plain).id(index + 1)
+                    LazyVStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(rows.enumerated()), id: \.element.action) { index, row in
+                            if query.isEmpty && (index == 0 || index == 3) {
+                                Text(index == 0 ? "Quick actions" : "Recent").font(.caption.bold()).foregroundStyle(muted).padding(6)
                             }
+                            Button { run(row.action) } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: row.icon).frame(width: 18).foregroundStyle(muted)
+                                    Text(row.title).lineLimit(1)
+                                    Spacer()
+                                    Text(row.detail).font(.caption).foregroundStyle(muted)
+                                }.padding(.horizontal, 9).frame(height: 32).contentShape(Rectangle())
+                                    .background(index == highlighted ? coral.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                            }.buttonStyle(.plain).id(index)
                         }
-                    }.padding(.horizontal, 12).padding(.bottom, 12)
-                }.onChange(of: highlighted) { _, index in scroll.scrollTo(index) }
+                        if rows.isEmpty { Text("No matching results").foregroundStyle(muted).padding() }
+                    }.padding(8)
+                }.onChange(of: highlighted) { _, index in proxy.scrollTo(index) }
             }
-        }.foregroundStyle(.white).background(Color(white: 0.105))
-            .environment(\.colorScheme, .dark).tint(coral)
-            .plannerSheetSize(width: 540, height: matches.isEmpty ? 193 : min(365, 220 + CGFloat(matches.count) * 36))
+            Divider()
+            HStack {
+                ForEach(["/lists", "/tasks", "/done"], id: \.self) { filter in
+                    Button(filter) { query = filter + " "; focused = true }.buttonStyle(.plain)
+                }
+                Spacer(); Text("↑↓ Navigate    ↵ Open")
+            }.font(.caption).foregroundStyle(muted).padding(12)
+        }.modifier(PlannerSurface()).plannerSheetSize(width: 530, height: 395)
             .onAppear { focused = true }.onChange(of: query) { highlighted = 0 }
     }
 
-    private func sectionLabel(_ title: String) -> some View {
-        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.55))
-            .padding(.leading, 7).padding(.top, 11).padding(.bottom, 3)
-    }
-
-    private func open(_ item: Item) {
-        planner.select(item.id)
-        dismiss()
-    }
-
-    private func runSelection(_ matches: [Item]) {
-        if matches.indices.contains(highlighted - 1) { open(matches[highlighted - 1]) }
-        else { planner.prepareCapture(command.kind, input: command.input) }
+    private func run(_ action: Result) {
+        switch action {
+        case let .scope(scope): query = scope + " "; focused = true
+        case let .create(kind, text): planner.prepareCapture(kind, input: text)
+        case let .list(name): planner.boardList = name; planner.navigate(.plan); dismiss()
+        case let .item(id): planner.select(id); dismiss()
+        case .library: planner.navigate(.lists); dismiss()
+        case .reports: planner.navigate(.analytics); dismiss()
+        case .newList: newList(); dismiss()
+        }
     }
 }

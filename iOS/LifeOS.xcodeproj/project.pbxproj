@@ -72,11 +72,15 @@
 		A9A555633DBB37210F59988C /* ScreenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACBA209FD2BA78E41619DE5 /* ScreenPolicy.swift */; };
 		ABA15A73495FFE42D20482C9 /* LifeHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8F3FEF4B1D12763BA0F8AB /* LifeHome.swift */; };
 		ADFF1D84C270C021AFD4E3DF /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3900D94A37E4993F14A792 /* Journal.swift */; };
+		7D5ABD7C953B427A8419FA25 /* PersonalBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D42C39354DA4985A55EA7E1 /* PersonalBackup.swift */; };
+		189A5FF4EAF34DA2ABEFC23C /* TrainingDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8029479F4B8C416EA01139CD /* TrainingDashboard.swift */; };
 		AE9C5A44F81187FBF9DFE62F /* TodaySurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A32E5FCF4FF2D91CE49B89 /* TodaySurface.swift */; };
 		B31D9724035F4290267639C4 /* JournalFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEA23098163DD328E951F31 /* JournalFlowTests.swift */; };
 		B5B666E629179BA361F392D7 /* HealthTrends.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B0718C8C95B6A6FD165704 /* HealthTrends.swift */; };
 		B893DA9C49B9BE78EF3C2E11 /* TodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D877523A89BDA466E86DADB3 /* TodaySnapshot.swift */; };
 		BBD55172DC0D34133C626796 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3900D94A37E4993F14A792 /* Journal.swift */; };
+		6CDE4557F27842FB9D76010B /* PersonalBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D42C39354DA4985A55EA7E1 /* PersonalBackup.swift */; };
+		33641F0291CC470598F62CE1 /* TrainingDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8029479F4B8C416EA01139CD /* TrainingDashboard.swift */; };
 		BCDA1AA570F92384B8EF9E1E /* Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1D4EC2FE6357C4F1B52377 /* Scanning.swift */; };
 		BD53C1EB57D504001CD1436E /* MobileNet-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6367B31E646B7E4BFB54A558 /* MobileNet-License.txt */; };
 		C10F5CE6E076E1450868BE15 /* TodayWidget.appex in Embed Today Widget */ = {isa = PBXBuildFile; fileRef = 3FABCF6877D01C0573567CBB /* TodayWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -260,6 +264,8 @@
 		6819287D1E55C14E398875A8 /* Performance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Performance.swift; sourceTree = "<group>"; };
 		6FAEA32D05CA2A4D0BD4E0F0 /* Banana.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = Banana.jpg; sourceTree = "<group>"; };
 		7B3900D94A37E4993F14A792 /* Journal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
+		9D42C39354DA4985A55EA7E1 /* PersonalBackup.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PersonalBackup.swift; sourceTree = "<group>"; };
+		8029479F4B8C416EA01139CD /* TrainingDashboard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingDashboard.swift; sourceTree = "<group>"; };
 		7B78ED9D57BE013942D3358D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		7E9D434DAA938E5D6EBCDA4E /* Progress.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Progress.swift; sourceTree = "<group>"; };
 		85259EC7C41CAE7ED5EEB648 /* MobileSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileSettings.swift; sourceTree = "<group>"; };
@@ -487,6 +493,8 @@
 				5263377EB0A58944188024B0 /* Foods.json */,
 				D3A543A0214D6A01EDF27210 /* DunkinMenu.json */,
 				7B3900D94A37E4993F14A792 /* Journal.swift */,
+				9D42C39354DA4985A55EA7E1 /* PersonalBackup.swift */,
+				8029479F4B8C416EA01139CD /* TrainingDashboard.swift */,
 				7E9D434DAA938E5D6EBCDA4E /* Progress.swift */,
 				8D623CFE7F4239F646AC7A7E /* LifeOS.entitlements */,
 				14AA1AAD74E9517D793AF3A8 /* LifeOSApp.swift */,
@@ -924,6 +932,8 @@
 				FA91ABE958570CB1E6BA3679 /* Design.swift in Sources */,
 				94B21D2E614E4E171B870019 /* FoodSheet.swift in Sources */,
 				BBD55172DC0D34133C626796 /* Journal.swift in Sources */,
+				6CDE4557F27842FB9D76010B /* PersonalBackup.swift in Sources */,
+				33641F0291CC470598F62CE1 /* TrainingDashboard.swift in Sources */,
 				74FC1CDCDBEE71438AA72103 /* Progress.swift in Sources */,
 				8A7709089B6B533CD2A955E3 /* LifeOSApp.swift in Sources */,
 				8E7B9DABAA0A0A6C19012213 /* Scanning.swift in Sources */,
@@ -970,6 +980,8 @@
 				CEFF4F3D5ECE891306465203 /* Design.swift in Sources */,
 				606C8BD60345E4FBD21B3C94 /* FoodSheet.swift in Sources */,
 				ADFF1D84C270C021AFD4E3DF /* Journal.swift in Sources */,
+				7D5ABD7C953B427A8419FA25 /* PersonalBackup.swift in Sources */,
+				189A5FF4EAF34DA2ABEFC23C /* TrainingDashboard.swift in Sources */,
 				D159C87AA75A49778ACE4A11 /* Progress.swift in Sources */,
 				EA365B1FB2EDCED463E335A7 /* LifeOSApp.swift in Sources */,
 				BCDA1AA570F92384B8EF9E1E /* Scanning.swift in Sources */,

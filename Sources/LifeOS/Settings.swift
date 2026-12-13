@@ -2,66 +2,98 @@ import SwiftUI
 import AppKit
 
 struct ConnectionsView: View {
+    var embedded = false
     @EnvironmentObject private var planner: Planner
     @State private var comparison: RecoveredNote?
+    @State private var webhookSettings = false
     @State private var verifying = false
     @State private var checkStatus = ""
 
     private let sections = [
-        ("Apple & iCloud", "icloud"), ("Connections", "link"), ("Assistant", "sparkles"),
-        ("Focus", "timer"), ("Appearance", "circle.lefthalf.filled")
+        ("Apple & iCloud", "icloud"), ("Connections", "link"), ("Webhooks", "point.3.connected.trianglepath.dotted"), ("Assistant", "sparkles"),
+        ("Focus", "timer"), ("Appearance", "circle.lefthalf.filled"), ("Shortcuts", "keyboard"), ("Archive", "archivebox")
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            PlannerSheetHeader(title: "Settings", icon: "slider.horizontal.3", escapeCloses: true)
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(sections, id: \.0) { section in
-                        let selected = planner.settingsTab == section.0
-                        Button { planner.settingsTab = section.0 } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: section.1).frame(width: 16).foregroundStyle(selected ? coral : .secondary)
-                                Text(section.0).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
-                            }.padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 34)
-                                .background(selected ? paper : .clear, in: RoundedRectangle(cornerRadius: 9))
-                                .overlay { if selected { RoundedRectangle(cornerRadius: 9).strokeBorder(ink.opacity(0.07)).allowsHitTesting(false) } }
-                                .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                            .accessibilityIdentifier("settings-tab-" + section.0.lowercased())
+            if embedded {
+                HStack { Button { planner.connections = false } label: { Label("Back to " + planner.title, systemImage: "chevron.left") }.buttonStyle(PlannerActionStyle()); Spacer() }.padding(14)
+            } else { PlannerSheetHeader(title: "Settings", icon: "slider.horizontal.3", escapeCloses: true) }
+            GeometryReader { geometry in
+                VStack(spacing: 0) {
+                    if geometry.size.width < 820 {
+                        Picker("Settings", selection: $planner.settingsTab) {
+                            ForEach(sections, id: \.0) { section in Text(section.0).tag(section.0) }
+                        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        Divider()
                     }
-                    Spacer()
-                }.padding(10).frame(width: 164).background(soft.opacity(0.68))
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(planner.settingsTab).font(.system(size: 23, weight: .bold)).tracking(-0.6)
-                            .accessibilityAddTraits(.isHeader)
-                        switch planner.settingsTab {
-                        case "Apple & iCloud": appleSettings
-                        case "Connections":
-                            IntegrationSettings().buttonStyle(PlannerActionStyle()).toggleStyle(.switch).controlSize(.small).plannerCard()
-                        case "Assistant": AssistantSettings().plannerCard()
-                        case "Focus": FocusPreferences(timer: planner.focus).plannerCard()
-                        default: AppearanceSettings()
+                    HStack(spacing: 0) {
+                        if geometry.size.width >= 820 {
+                            sectionSidebar
+                            Divider()
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).background(soft.opacity(0.35)).id(planner.settingsTab)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text(planner.settingsTab).font(.system(size: 23, weight: .bold)).tracking(-0.6)
+                                    .accessibilityAddTraits(.isHeader)
+                                switch planner.settingsTab {
+                                case "Apple & iCloud": appleSettings
+                                case "Webhooks":
+                                    OutboundWebhookSettings(hooks: planner.outboundHooks)
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        Text("Inbound webhooks").font(.headline)
+                                        Text("Create tasks in a shared list from another app.").foregroundStyle(muted)
+                                        Button("Manage list webhooks") { webhookSettings = true }.buttonStyle(PlannerActionStyle())
+                                    }.plannerCard()
+                                case "Connections":
+                                    IntegrationSettings().buttonStyle(PlannerActionStyle()).toggleStyle(.switch).controlSize(.small).plannerCard()
+                                case "Assistant": AssistantSettings().plannerCard()
+                                case "Focus": FocusPreferences(timer: planner.focus).plannerCard()
+                                case "Shortcuts": ShortcutSettings()
+                                case "Archive":
+                                    if planner.archivedItems.isEmpty { ContentUnavailableView("Archive is empty", systemImage: "archivebox") }
+                                    ForEach(planner.archivedItems) { item in HStack { Text(item.title); Spacer(); Button("Restore") { planner.archive(item, restore: true) } }.plannerCard() }
+                                default: AppearanceSettings()
+                                }
+                            }.frame(maxWidth: 760, alignment: .leading).padding(22).frame(maxWidth: .infinity, alignment: .center)
+                        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(soft.opacity(0.35)).id(planner.settingsTab)
+                    }
+                }
             }
-        }.plannerSheetSize(width: 680, height: 545).modifier(PlannerSurface())
+        }.frame(minWidth: embedded ? nil : 680, idealWidth: embedded ? nil : 680, maxWidth: embedded ? .infinity : 680, minHeight: embedded ? nil : 545, maxHeight: embedded ? .infinity : 545).modifier(PlannerSurface())
+            .sheet(isPresented: $webhookSettings) { SharedListSettings(initialSection: "Webhooks") }
             .sheet(item: $comparison) { NoteComparison(recovered: $0) }
+    }
+
+    private var sectionSidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(sections, id: \.0) { section in
+                let selected = planner.settingsTab == section.0
+                Button { planner.settingsTab = section.0 } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: section.1).frame(width: 16).foregroundStyle(selected ? coral : .secondary)
+                        Text(section.0).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
+                    }.padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 34)
+                        .background(selected ? paper : .clear, in: RoundedRectangle(cornerRadius: 9))
+                        .overlay { if selected { RoundedRectangle(cornerRadius: 9).strokeBorder(ink.opacity(0.07)).allowsHitTesting(false) } }
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings-tab-" + section.0.lowercased())
+            }
+            Spacer()
+        }.padding(10).frame(width: 164).background(soft.opacity(0.68))
     }
 
     @ViewBuilder private var appleSettings: some View {
         if !planner.demo, let root = planner.workspace?.url { MacTaskSyncSetting(bridge:planner.taskMirror,root:root).plannerCard() }
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Show tasks and habits in Apple Calendar", isOn: Binding(
+            Toggle("Show tasks in Apple Calendar", isOn: Binding(
                 get: { planner.calendarPlanSyncEnabled },
                 set: { planner.setCalendarPlanSyncEnabled($0) }
             )).font(.headline).toggleStyle(.switch).controlSize(.small)
                 .disabled(planner.demo)
                 .accessibilityIdentifier("calendar-plan-sync")
-            Text("Scheduled tasks and habits appear in the LifeOS Planner calendar. Pausing sync keeps existing entries.")
+            Text("Scheduled tasks appear in the LifeOS Planner calendar. Pausing sync keeps existing entries.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(planner.calendarPlanSyncStatus).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -74,24 +106,8 @@ struct ConnectionsView: View {
                 }
             }
         }.plannerCard()
-        ForEach(AppleService.allCases) { service in serviceCard(service) }
+        serviceCard(.calendar)
         workspaceCard
-        if !planner.demo && planner.apple.authorized(.calendar) && planner.apple.authorized(.reminders) {
-            VStack(alignment: .leading, spacing: 7) {
-                Button(verifying ? "Checking…" : "Check two-way sync using temporary lists") {
-                    Task {
-                        verifying = true
-                        defer { verifying = false }
-                        do {
-                            try await (planner.apple as? ApplePlanner)?.verifyRoundTrips()
-                            checkStatus = "Event edits and reminder completion round-tripped successfully."
-                            planner.refresh()
-                        } catch { checkStatus = error.localizedDescription }
-                    }
-                }.buttonStyle(PlannerActionStyle()).disabled(verifying)
-                if !checkStatus.isEmpty { Text(checkStatus).font(.caption) }
-            }.plannerCard()
-        }
     }
 
     private func serviceCard(_ service: AppleService) -> some View {
@@ -112,7 +128,7 @@ struct ConnectionsView: View {
             }
             if let issue = planner.integrationErrors[service.rawValue] { Text(issue).font(.callout).foregroundStyle(.red) }
             if lists.isEmpty {
-                Text(service == .calendar ? "Choose the calendars you want to see and edit in LifeOS." : "Keep tasks and completions in sync with your reminder lists.")
+                Text("Choose the calendars you want to see and edit in LifeOS.")
                     .font(.callout).foregroundStyle(.secondary)
             } else {
                 Divider()
@@ -144,19 +160,6 @@ struct ConnectionsView: View {
                     ForEach(writable) { Text("\($0.title) · \($0.account)").tag($0.id) }
                 }
             }
-            if service == .reminders {
-                Picker("iPhone capture inbox", selection: Binding(
-                    get: { planner.captureListID ?? "" }, set: { planner.setCaptureList($0.isEmpty ? nil : $0) }
-                )) {
-                    Text("No designated list").tag("")
-                    ForEach(lists.filter(\.writable)) { Text($0.title + " · " + $0.account).tag($0.id) }
-                    if let id = planner.captureListID, !lists.contains(where: { $0.id == id }) { Text("List unavailable").tag(id) }
-                }
-                if let list = lists.first(where: { $0.id == planner.captureListID }) {
-                    Text("On iPhone, ask Siri to add a reminder to “" + list.title + "”. Its open reminders appear in Inbox.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
         }.plannerCard()
     }
 
@@ -174,6 +177,8 @@ struct ConnectionsView: View {
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button("Choose folder…") { planner.chooseFolder() }
+                Button("Export backup…") { planner.exportArchive() }
+                Button("Restore backup…") { planner.importArchive() }
                 Button("Show in Finder") { if let url = planner.workspace?.url { NSWorkspace.shared.open(url) } }
             }.buttonStyle(PlannerActionStyle())
         }.plannerCard()
@@ -181,12 +186,12 @@ struct ConnectionsView: View {
 }
 struct AppearanceSettings: View {
     @AppStorage("calendar.span") var span = 3
-    @AppStorage("appearance") var appearance = "Woday"
+    @AppStorage("appearance") var appearance = "Dark"
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("Workspace appearance", selection: $appearance) {
-                    Text("Light panels · dark sidebar").tag("Woday")
+                    Text("Light").tag("Light")
                     Text("Dark").tag("Dark")
                     Text("System").tag("System")
                 }
@@ -196,18 +201,7 @@ struct AppearanceSettings: View {
                     }
                 }
             }.plannerCard()
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Keyboard shortcuts").font(.headline)
-                ForEach([["Search and capture", "⌘K"], ["New item on this page", "⌘N"],
-                         ["New event", "⇧⌘N"], ["New note", "⌥⌘N"],
-                         ["Quick capture from any app", "⌃⌥Space"], ["Connections & settings", "⌘,"]], id: \.self) { shortcut in
-                    LabeledContent(shortcut[0]) {
-                        Text(shortcut[1]).font(.system(.caption, design: .monospaced))
-                            .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(soft, in: RoundedRectangle(cornerRadius: 5))
-                    }
-                }
-            }.plannerCard()
+
         }
     }
 }
@@ -268,16 +262,43 @@ extension Planner {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "LifeOS Backup.lifeosbackup"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try source.exportArchive(to: url)
+            try source.exportArchive(to: url, sessions: focus.log.sessions ?? [], priority: boardPriority)
         } catch { message = error.localizedDescription }
     }
     func importArchive() {
         let panel = NSOpenPanel(); panel.message = "Choose a LifeOS workspace backup."
         guard panel.runModal() == .OK, let url = panel.url, let workspace else { return }
         do {
-            try workspace.importArchive(from: url)
+            let metadata = try workspace.importArchive(from: url) { summary in
+                let alert = NSAlert()
+                alert.messageText = "Restore into this workspace?"
+                alert.informativeText = summary
+                alert.addButton(withTitle: "Restore")
+                alert.addButton(withTitle: "Cancel")
+                guard alert.runModal() == .alertFirstButtonReturn else { throw CancellationError() }
+                if self.taskMirror.enabled { self.taskMirror.pause() }
+            }
+            restoreMetadata(metadata)
             refresh()
-        } catch { message = error.localizedDescription }
+        } catch is CancellationError { return }
+        catch { message = error.localizedDescription }
+    }
+}
+
+private struct ShortcutSettings: View {
+    var body: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Keyboard shortcuts").font(.headline)
+                ForEach([["Search tasks and lists", "⌘F / ⌘K"], ["New item on this page", "⌘N"],
+                         ["New event", "⇧⌘N"], ["New note", "⌥⌘N"],
+                         ["Quick capture from any app", "⌃⌥Space"], ["Connections & settings", "⌘,"]], id: \.self) { shortcut in
+                    LabeledContent(shortcut[0]) {
+                        Text(shortcut[1]).font(.system(.caption, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(soft, in: RoundedRectangle(cornerRadius: 5))
+                    }
+                }
+            }.plannerCard()
     }
 }
 
@@ -289,6 +310,7 @@ private struct MacTaskSyncSetting: View {
             Text("iPhone task sync").font(.headline)
             Text("Use the LifeOS Tasks list in iCloud Reminders on both devices.")
             Text(bridge.status).font(.caption)
+            TaskSyncReview(bridge: bridge) { await bridge.sync(roots: [root]) }
             HStack {
                 Button(bridge.enabled ? "Sync now" : "Connect Reminders") {
                     Task { if !bridge.enabled { await bridge.enable() }; await bridge.sync(roots:[root]) }

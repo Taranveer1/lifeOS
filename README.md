@@ -1,6 +1,10 @@
 # LifeOS
 
-A personal native planner for macOS 26 or later. Today, Calendar, Inbox, tasks, habits, block notes, and collections share a three-pane workspace.
+LifeOS opens on Home on macOS 26 or later. See today's focus queue, time until the next appointment, and a count of unscheduled tasks. Open the board for Backlog, This week, Today, and Done.
+
+On [iPhone](iOS/README.md), Today starts with a focus action or training session. Use **LifeOS Personal** for voluntary breaks. For native task sync, update both apps, then connect iCloud Reminders on Mac under **Settings → Apple & iCloud** and on iPhone under **Settings**. The existing iCloud Drive workspace option is also available. No list server is needed for this setup.
+
+Press **⌘N** to capture in Backlog, type a task, and press Return. The field stays ready for the next task. Use **Add task** in any lane for quick entry or the lane’s **+** for a compact task composer with estimates and notes. Drag a card to plan it or click **Start** to focus immediately. **⌘F** searches across lists and tasks, with `/lists`, `/tasks`, and `/done` scopes. Add an estimate such as `Review notes 15 min`. Start opens the floating Pomodoro timer. Use **Options** for Pomodoro intervals. The floating focus panel supports pause, breaks, completion, and switching tasks. List, matrix, and calendar planning share the same records. **Reports** shows locally recorded sessions and focus time.
 
 ## Build and open
 
@@ -15,50 +19,61 @@ open ~/Applications/LifeOS.app
 
 Release products are staged in `build/Products.noindex` so Spotlight can show the installed copy. To explore an isolated workspace with sample data, use `open -n ~/Applications/LifeOS.app --args --demo`.
 
+## Personal recovery and verification
+
+Under **Settings → Apple & iCloud**, export the Mac workspace before changing versions. The Mac archive contains records, attachments, recovered edits, recorded focus sessions and board priority. Store it privately. It is unencrypted and separate from the [iPhone encrypted journal backup](iOS/README.md#backup-and-restore). Restore previews missing records, preserves existing records and pauses Reminders. Review the result before reconnecting.
+
+Run `Scripts/check-app.sh` for the Mac suite. For both devices use `Scripts/check-personal.sh FULL_SIMULATOR_UDID PERSONAL_SIMULATOR_UDID` with two distinct test simulators listed by `xcrun simctl list devices available`. Both phone schemes have the same app identifier. Results and screenshots go under `build/checks`. The [device checklist](docs/personal-audit.md#device-checklist) covers the remaining live integrations.
+
+## Shared lists, account sync, and inbound webhooks
+
+Open a list and click the **people** button next to Board. **Share a list** publishes local task titles, notes, dates, planning lanes, estimates, priority, tags, links, subtasks, and completion. Files and tasks owned by external providers stay in their original workspace. Open **My lists** through the LifeOS button to create lists and choose an icon and color.
+
+Selecting **This Mac** when creating a shared list starts a bundled Python 3 and SQLite service on loopback. This option requires Python 3 at `/usr/bin/python3`. The database lives in `~/Library/Application Support/LifeOS List Server/`. LifeOS restarts the service when a connected local list or account needs it. Loopback invitations and webhooks work only on the hosting Mac. For other devices or external automation tools, use the same reachable HTTPS server URL on each Mac.
+
+To self-host, run the service on a persistent machine with Python 3, put an HTTPS reverse proxy in front of its loopback port, and back up the database. For a local server process, run the following from the repository. Retain the creation key in a password manager, and enter it in the app's server setup.
+
+```sh
+export LIFEOS_CREATE_KEY="$(openssl rand -hex 32)"
+export LIFEOS_DB="$HOME/lifeos-lists.sqlite"
+PORT=8765 python3 Server/lifeos.py
+```
+
+**Account & device sync** registers or signs into an account on that server. Sign in on a second Mac to discover the lists owned by or shared with the account. A list owner can grant an existing account access by email, copy an editor invitation, or revoke access. Opening an invitation offers to join it in LifeOS. Keep using the board offline. LifeOS exchanges changes about every 15 seconds while open and saves conflicting edits as separate cards. **Sync now** and connection errors are in the list's sharing sheet. Enable automatic task-list sync to include unfiled tasks and newly created lists. The separate focus-history switch syncs completed sessions privately between signed-in devices. Live timers, app settings, and unrelated workspace records stay local.
+
+In a shared list, choose **Webhooks** and enable the webhook. Copy its URL and signing secret into the automation provider. Send an HTTP POST with JSON and the `x-blitzit-secret` header. Reusing the source `id` or an `Idempotency-Key` header deduplicates a delivery for that list.
+
+```json
+{"action":"create","id":"issue-104","title":"Review outline","description":"Read the latest draft","due_date":"2026-12-10","estimate":15}
+```
+
+In **Settings → Webhooks → Add destination**, choose an HTTPS endpoint, list scope, and events. Outbound delivery runs on the Mac where you configured it. LifeOS sends the record ID, title, list, timestamp, and event type. Copy the signing secret from the destination. Verify the lowercase hex HMAC-SHA256 of the raw JSON body using the UTF-8 signing secret against `X-LifeOS-Signature`. Deduplicate deliveries using `Idempotency-Key`. Pending deliveries retry while LifeOS is open.
+
+## Microsoft Calendar and Microsoft To Do
+
+Open **Integrations**, choose a Microsoft app, and use **Sign in with Microsoft**. The self-hosted build uses the public client ID of a Microsoft Entra desktop application registered for the desired personal and organizational accounts with a loopback redirect of `http://127.0.0.1`. The app requests delegated calendar or task access and offline refresh separately. Refresh credentials are stored in macOS Keychain. Set `LIFEOS_MICROSOFT_CLIENT_ID` when building to prefill the public client ID in every installation.
+
+Select task lists or calendars, then **Sync now**. Calendar settings include a one-to-three-week range, accepted events, and removal of deleted events. To Do settings control completion, importing completed tasks, and unlinking deleted tasks. Write-back and periodic refresh are opt-in.
+
 ## Connect your Apple apps
 
-Open **Connections & settings** with **⌘,**. Grant Calendar and Reminders access separately. Select which calendars and reminder lists appear in LifeOS and choose a writable default for each. Each new event or task editor shows its destination. Edits to Apple-backed items are saved through EventKit. Read-only calendars are labeled in the interface. Calendar views fetch the year on either side of the month in focus.
+Open **Connections & settings** with **⌘,**. Grant Calendar access, select calendars, and choose a writable destination for new events. Existing reminder tasks saved in the LifeOS workspace are available as local tasks. Originals stay in Apple Reminders.
 
-In **Apple & iCloud**, turn on **Show tasks and habits in Apple Calendar** to publish to a dedicated **LifeOS Planner** calendar. Dated tasks show their deadlines. A task planned for a different day also gets an all-day entry on its planned day. Habits use their repeat schedule. Use **Sync now** to refresh the calendar and check the result shown below the switch.
+In **Apple & iCloud**, turn on **Show tasks in Apple Calendar** to publish to a dedicated **LifeOS Planner** calendar. Dated tasks show their deadlines. A task planned for a different day also gets an all-day entry on its planned day. Use **Sync now** to refresh the calendar and check the result shown below the switch.
 
-Choose a dedicated LifeOS folder in iCloud Drive for notes, attachments, collections, links, and saved views. Existing workspace records move with you. Each item has its own versioned JSON file. Conflicts are preserved in **Recovered Edits**. Apple records continue to use their original account. To use the standard iCloud Drive/LifeOS folder from the command line, run `~/Applications/LifeOS.app/Contents/MacOS/LifeOS --use-icloud`.
-
-After permissions are granted, **Check two-way sync using temporary lists** exercises real Calendar and Reminders writes through two EventKit clients and removes its temporary lists. Cross-device delivery can be checked by changing an item on another device signed into the same account.
+Choose a dedicated LifeOS folder in iCloud Drive for notes, attachments, and task lists. Existing workspace records move with you. Each item has its own versioned JSON file. Conflicts are preserved in **Recovered Edits**. Calendar events continue to use their original account. To use the standard iCloud Drive/LifeOS folder from the command line, run `~/Applications/LifeOS.app/Contents/MacOS/LifeOS --use-icloud`.
 
 ## Working in LifeOS
 
-- On **Today**, the timeline shows commitments and timed deadlines beside the task queue. Capture a task with Return. Drag it to a time to book its estimated duration (45 minutes if unset), or choose **Find time** on its row. Shortcuts in the queue include ↓ from capture, ↑/↓ between tasks, Return for details, and ⌘Return for Find time. Move a linked block to another opening or use **Undo** in the booking confirmation. On smaller windows, the right-sidebar button opens the queue over the timeline.
-- On **Tasks**, type a title and press Return to add it to today. Choose **Schedule…** for another day, an optional time, or **No date**. Planning a task from its card preserves its original deadline. An empty Today shows one open task, giving first place to the most recent addition that day, then the nearest future deadline. Use **Plan for today** to include it in the day’s count. Completed tasks are grouped in a collapsed section on the Tasks list.
-- Use **⌘K** to search or create items. Type `new event tomorrow at 10:00 Design review #Work` in the launcher to preview and open the event draft. Quick Add, the Inbox field and the menu bar understand dates and tags such as `Review brief on Friday at 3:15 pm #Work`. An undated Inbox entry stays unscheduled. An undated menu bar entry goes on today’s agenda. **⌃⌥Space** opens capture while another app is active.
-- Select an unfinished task and choose **Find time** to reserve a linked Apple Calendar event. Moving the block preserves the task’s deadline. Slots default to 8 AM–8 PM local time, and you can show all hours or explicitly include time after a deadline.
-- In the menu bar, choose **Find a task** and a time budget. LifeOS suggests up to three open tasks with estimates that fit before your next busy event. Set an estimate in task details or the task editor. If a meeting ends early, **I’m free now** ignores that meeting for the current suggestions.
-- Open a project folder and choose **Pick up where I left off → Add next step** to save a short note, related planner items, and web links. It reappears at the top of that folder.
-- Open **Today → Daily review** to complete unfinished work, move its work block, or leave it in Inbox. Inbox triage keeps the reminder’s original list and due date.
-- In **Connections & settings → Apple & iCloud**, designate a reminder list for iPhone capture. Open reminders from that list appear in Inbox, including dated reminders. Settings show source refresh times and let you compare recovered note versions.
-- Click an item to open its details. Double-click to edit. Drop a task on an hour to book it or on a month cell to choose a time. Drag an event to reschedule it, or drag a task between board columns to update its status.
-- The sidebar opens Today, Calendar, Upcoming, Inbox, and Tasks directly. **Library** contains habits, notes, collections, Training & Nutrition, and projects. **More** contains events, favorites, analytics, and Trash. Import and export are in the sidebar’s **…** menu. Collections support named properties. Notes support blocks, mentions, attachments, and Markdown export.
-- Right-click an open task and choose **Show in top bar**, or click the pin in its details. Its title stays in the LifeOS toolbar and the Mac menu bar, even after you relaunch LifeOS. Click the title in the LifeOS toolbar to reopen the task. A task’s Pomodoro temporarily shows that task, then restores your pin when the session ends.
-- Choose **Pomodoro** at the top of Today or Tasks. Start a personal session or select an unfinished task to record time against it. The countdown continues when you close the main window and restores after relaunch. Pause, resume, or end it from the Pomodoro button, task details, or the menu bar. Task details show recorded focus time. Set focus and break lengths in **Connections & settings → Focus**.
-- In the note editor, choose the sparkle beside a line to preview a rewrite, or **Summarize** to copy or insert a summary. Writing tools initially use Apple Intelligence on this Mac. To send the displayed text to another provider, select it and choose **Generate**.
-- The **AI Assistant** sidebar (**⌘J**) uses Apple Intelligence or a configured API provider. Claude detects a saved LifeOS key and lists the Anthropic models available to that key. Choose a model in the chat footer or **Settings → Assistant**. Suggested edits can be reviewed individually. Agent mode applies supported planner actions. **Planner → Undo Planner Edit** reverses edits, moves to Trash and restores from the current session.
-- Additional connections are configured individually. Google Calendar accepts a desktop OAuth client. Tasks from Todoist, TickTick, and Linear use service credentials, and Notion imports shared pages and their to-dos. Obsidian connects to a chosen vault, and Apple Notes uses macOS Automation permission. Choose a sync direction and use **Sync now** or opt into periodic sync.
-
-## Training & Nutrition
-
-Open **Library → Training & Nutrition** in the sidebar. In **Pantry → Add groceries**, scan with the Mac camera, choose a barcode photo, use a keyboard scanner, or enter a product by name. The app checks prior purchases and then Open Food Facts. Review the label details and choose a recipe ingredient for packaged products. Each purchase has its own quantity, storage location and optional printed date. Use **Save & add another** while unpacking groceries.
-
-Ordinary UPCs and EANs identify products. Supported GS1 codes can also supply a use-by or best-before date. For other packages, type the date or choose **Read printed date from photo** and confirm one of the detected dates. The pantry sorts dated batches first and has filters for the next three days, past dates and used-up batches.
-
-**Meals** ranks recipes by missing ingredients and then by ingredients nearing their printed date. Add personal recipes using names from the pantry. Check quantities for the portions you plan to cook and update remaining amounts after using them. Choose a missing ingredient to open a shopping task in the normal task editor. **Training** lets you draft a calendar event from a planned workout and keeps planned and completed sessions with activity, time, duration and notes in your LifeOS workspace.
-
-Open **Training & Nutrition → Goals → Set targets** to choose daily amounts or upper limits for energy, macros, vitamins and minerals. Targets start blank and apply across days. Use **Log food** for portions eaten. Enter per-serving label values or load a pantry label and enter grams or milliliters to match its basis. Blank nutrient fields mean unreported. Progress shows how many entries reported each nutrient when data is incomplete. Select a log entry to edit or remove it. The **Micronutrients** section always shows calcium, iron, magnesium and vitamin D, plus any other vitamins or minerals with a target or reported intake. Choose **Week** to total the calendar week containing the selected date; the week follows the Mac’s calendar settings. Regular targets are shown at seven times the daily amount. Upper limits are checked one day at a time across reported days.
+- Capture a task in Backlog with Return. Select Start on its card to begin focus immediately. Use the list selector, Matrix, or Calendar to plan the same tasks.
+- Open Notes → Find follow-ups to review all active workspace notes, including synced Apple Notes and Obsidian notes. Import plain-text or Markdown notes in bulk. Add screenshots from Finder or select images from Photos. Review shows the source excerpt beside each proposed action. Add a suggestion to Backlog or dismiss it. Accepted picture suggestions keep an image attachment.
+- The review reads images locally. Apple Intelligence is the default. When a cloud assistant is selected, the review identifies the provider before sending text. If generation is unavailable, explicit reminders and unchecked items can still appear.
+- Use ⌘K for search and quick capture, ⌘J for the planner assistant, and ⌘, for connections and settings. Library contains Archive and Trash. Retired record types remain in existing workspace files.
 
 ## Local MCP
 
 Configure a standard-I/O MCP client with the absolute path to the installed `LifeOS.app/Contents/MacOS/LifeOS` as its command and `["--mcp"]` as its arguments. The server exposes search, daily agenda, item reads and edits, completion, linking, and session undo. It shares the app's workspace and selected Apple destinations. Use `--mcp --demo` for disposable data.
 
-## Tests and widget
+## Verification
 
-Run `Scripts/check-app.sh` on a Mac with a graphical login to run the test suite, build a signed debug bundle, exercise the native window and menu bar, run the MCP client against that bundle, and type-check the optional widget. The script uses disposable workspaces and writes screenshots under `build/checks`. For a separate live EventKit check, run the installed LifeOS executable with `--check-apple` after granting Calendar and Reminders access.
-
-The optional Today widget uses WidgetKit and a shared App Group. To include it, set `LIFEOS_APP_GROUP` to the group authorized for both bundle IDs and `LIFEOS_SIGN_IDENTITY` to the matching signing identity before building. The widget reads a daily snapshot and opens items in LifeOS. The default personal build uses ad-hoc signing.
+Run `Scripts/check-app.sh` on a Mac with a graphical login to run the unit tests, build and exercise the native app, and check its MCP interface.

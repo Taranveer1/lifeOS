@@ -51,6 +51,18 @@ extension Planner {
         return candidates.filter { interval.contains($0.created) }.max { $0.created < $1.created } ?? candidates.first
     }
 
+    @discardableResult func beginTaskFocus(_ item: Item) -> Bool {
+        guard let task = active.first(where: { $0.id == item.id }), task.kind == .task, !task.completed else { return false }
+        if let session = focus.log.session, session.taskID == task.id, session.phase == .focus {
+            if session.deadline == nil { focus.togglePause() }
+            return true
+        }
+        if !task.readOnly, task.plannedDay != Item.dayKey(.now), !planForToday(task) { return false }
+        if focus.log.session != nil { focus.end() }
+        focus.startBoardTask(task)
+        return focus.log.session?.taskID == task.id
+    }
+
     @discardableResult func planForToday(_ task: Item, now: Date = .now) -> Bool {
         setPlannedDay(Item.dayKey(now), for: task.id)
     }

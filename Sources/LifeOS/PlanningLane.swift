@@ -35,3 +35,17 @@ enum PlanningLane: String, CaseIterable {
         return target < dayKey(nextWeek) ? .week : .backlog
     }
 }
+
+/// Sparse ranks let a drag update only the moved record. Unranked cards sort newest first.
+enum TaskOrder {
+    static func value(rank: Double?, created: Date, legacyIndex: Int? = nil) -> Double {
+        if let rank, rank.isFinite { return rank }
+        if let legacyIndex { return Double(legacyIndex) - 1_000_000 }
+        return 1_000_000 - created.timeIntervalSinceReferenceDate / 86_400
+    }
+
+    static func before(_ target: Double, after previous: Double?) -> Double {
+        guard let previous, previous < target else { return target - 1 }
+        return previous / 2 + target / 2
+    }
+}

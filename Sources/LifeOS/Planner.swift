@@ -10,6 +10,50 @@ struct Editor: Identifiable {
     var original: Item?
 }
 @MainActor final class Planner: ObservableObject {
+    @Published private(set) var archivedItems: [Item] = []
+    @Published private(set) var boardPriority: [UUID] = []
+    func orderValue(_ task: Item) -> Double {
+        TaskOrder.value(rank: task.boardRank, created: task.created, legacyIndex: boardPriority.firstIndex(of: task.id))
+    }
+
+    private func rankTask(_ id: UUID, at rank: Double) {
+        guard let workspace, var task = storedRecord(id: id), !task.deleted, !task.readOnly,
+              task.apple == nil, task.remote == nil else {
+            boardPriority = [id] + boardPriority.filter { $0 != id }
+            defaults.set(boardPriority.map(\.uuidString), forKey: "board.priority")
+            return
+        }
+        task.boardRank = rank
+        do { try workspace.write(task); reloadDisk() }
+        catch { message = error.localizedDescription }
+    }
+
+    func placeOnBoard(_ id: UUID, before target: UUID, in ordered: [Item]) {
+        let others = ordered.filter { $0.id != id }
+        guard let index = others.firstIndex(where: { $0.id == target }) else { return }
+        let prior = index > 0 ? orderValue(others[index - 1]) : nil
+        rankTask(id, at: TaskOrder.before(orderValue(others[index]), after: prior))
+    }
+
+    func prioritizeOnBoard(_ id: UUID) {
+        rankTask(id, at: (boardTasks().first.map(orderValue) ?? 0) - 1)
+    }
+
+    func boardTasks(in folder: String? = nil) -> [Item] {
+        let ranks = Dictionary(boardPriority.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: min)
+        func key(_ item: Item) -> (Double, String) {
+            (TaskOrder.value(rank: item.boardRank, created: item.created, legacyIndex: ranks[item.id]), item.id.uuidString)
+        }
+        return active.filter { $0.kind == .task && (folder == nil || $0.folder == folder) }.sorted { key($0) < key($1) }
+    }
+
+    func restoreMetadata(_ metadata: ArchiveMetadata) {
+        focus.mergeHistory(metadata.sessions)
+        var seen = Set(boardPriority)
+        boardPriority += metadata.priority.filter { seen.insert($0).inserted }
+        defaults.set(boardPriority.map(\.uuidString), forKey: "board.priority")
+    }
+
     @Published var page: Page = .today
     @Published var day = Date()
     @Published var selection: UUID?
@@ -18,11 +62,13 @@ struct Editor: Identifiable {
     @Published var upcomingBoard = false {
         didSet { defaults.set(upcomingBoard, forKey: "upcoming.board") }
     }
-    @Published var showRail = true
+    @Published var showRail = false
+    @Published var reviewingFollowUps = false
     @Published var importing = false
     @Published var rail: Rail = .queue
     enum Rail { case queue, assistant, inbox, details }
     let chat = PlannerChat()
+    lazy var outboundHooks = OutboundWebhooks(defaults: defaults)
     lazy var taskMirror = TaskReminderBridge(defaults: defaults)
     lazy var focus = FocusTimer(defaults: defaults)
     @Published private(set) var topBarTaskID: UUID?
@@ -44,10 +90,15 @@ struct Editor: Identifiable {
     private var railHistory: [(Rail, Bool, UUID?)] = []
     var compactWorkspace = false
     var dragItemID: UUID?
+    func dragProvider(_ item: Item) -> NSItemProvider {
+        dragItemID = item.id
+        return NSItemProvider(object: item.id.uuidString as NSString)
+    }
     @Published var focusedQueueTaskID: UUID?
     @Published var bookingReceipt: Item?
 
     func openRail(_ value: Rail) {
+        connections = false
         if rail != value || !showRail {
             railHistory.append((rail, showRail, selection))
         }
@@ -71,12 +122,22 @@ struct Editor: Identifiable {
     func resizeWorkspace(compact: Bool) {
         guard compact != compactWorkspace else { return }
         compactWorkspace = compact
-        if rail == .queue { showRail = !compact && (page == .today || page == .calendar) }
+        if compact && rail == .queue { showRail = false }
     }
+    @Published var boardList: String?
+    @Published var backlogCapture = false
     @Published var capture = false
     @Published private var history: [(before: Item?, after: Item, planOnly: Bool)] = []
     var canUndoEdit: Bool { !history.isEmpty }
+    private typealias EditChange = (before: Item?, after: Item, planOnly: Bool)
+    @Published private var redoStack: [(change: EditChange, baseline: Item)] = []
+    var canRedoEdit: Bool { !redoStack.isEmpty }
     private var undoing = false
+
+    private func recordChange(_ change: EditChange) {
+        history.append(change)
+        redoStack.removeAll()
+    }
     @Published var settingsTab = "Apple & iCloud"
     @Published var connections = false
     @Published var scheduling: ScheduleRequest?
@@ -105,12 +166,17 @@ struct Editor: Identifiable {
     @Published private(set) var workspacePath = ""
     let apple: AppleServing
     private(set) var workspace: Workspace?
-    private var disk: [Item] = []
+    var listGroups: [Item] { disk.filter { !$0.deleted && $0.groupType == "Folder" } }
+    private var diskGeneration: UInt64 = 0
+    private var pollingDisk = false
+    private var disk: [Item] = [] { didSet { diskGeneration &+= 1 } }
     var nutritionRecords: [Item] { disk.filter { $0.grocery != nil || $0.workout != nil || $0.meal != nil || $0.foodEntry != nil || $0.nutrientGoals != nil } }
     func storedRecord(id: UUID) -> Item? { disk.first { $0.id == id } }
     private var external: [Item] = []
     private var unconfirmedReminders: Set<String> = []
     private var observers: [AnyCancellable] = []
+    @Published var pendingListInvitation: String?
+    var syncingLists = false
     private var refreshTask: Task<Void, Never>?
     private var backStack: [Page] = []
     private var forwardStack: [Page] = []
@@ -125,7 +191,11 @@ struct Editor: Identifiable {
         return page.label
     }
 
-    init(demo: Bool = false, directory: URL? = nil, appleService: AppleServing? = nil, examples: Bool = true) {
+    private let appleServices: [AppleService]
+
+    init(demo: Bool = false, directory: URL? = nil, appleService: AppleServing? = nil, appleServices: [AppleService] = [.calendar], examples: Bool = true, initialPage: Page = .today) {
+        page = initialPage
+        self.appleServices = appleServices
         self.fixture = appleService != nil
         self.apple = appleService ?? ApplePlanner()
         self.demo = demo
@@ -134,12 +204,13 @@ struct Editor: Identifiable {
             let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
             defaults = UserDefaults(suiteName: "LifeOS.Preview." + digest)!
         } else { defaults = .standard }
+        boardPriority = (defaults.stringArray(forKey: "board.priority") ?? []).compactMap(UUID.init(uuidString:))
         topBarTaskID = defaults.string(forKey: "topBar.taskID").flatMap(UUID.init(uuidString:))
         calendarPlanSyncEnabled = defaults.bool(forKey: "calendar.plan.publish")
         if calendarPlanSyncEnabled { calendarPlanSyncStatus = "Waiting for Apple Calendar" }
         upcomingBoard = defaults.bool(forKey: "upcoming.board")
         for service in Connector.allCases { lastRefresh[service.rawValue] = defaults.object(forKey:"lastSync." + service.rawValue) as? Date }
-        captureListID = defaults.string(forKey:"inbox.captureList")
+        captureListID = appleServices.contains(.reminders) ? defaults.string(forKey:"inbox.captureList") : nil
         do {
             let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LifeOS")
             var target = base
@@ -157,7 +228,7 @@ struct Editor: Identifiable {
         } catch { message = error.localizedDescription }
 
         guard !demo || appleService != nil else { return }
-        for service in AppleService.allCases {
+        for service in appleServices {
             selectedSources[service] = Set(defaults.stringArray(forKey: "selected." + service.rawValue) ?? [])
             destinations[service] = defaults.string(forKey: "default." + service.rawValue)
         }
@@ -168,7 +239,8 @@ struct Editor: Identifiable {
             Task {
                 guard let self else { return }
                 if !self.demo, let url = self.workspace?.url { await self.taskMirror.sync(roots:[url]) }
-                self.reloadDisk()
+                await self.pollWorkspace()
+                if !self.demo { await self.syncSharedLists() }
             }
         }.store(in: &observers)
         if !demo {
@@ -191,7 +263,6 @@ struct Editor: Identifiable {
         return [
             Item(kind: .task, title: "Read the launch brief", date: time(9), completed: true, folder: "Work"),
             Item(kind: .task, title: "Reply to Anna about the kickoff", date: time(16), priority: 1, estimatedMinutes: 10, folder: "Work", tags: ["Work"]),
-            Item(kind: .habit, title: "Morning walk", date: time(7), repeatRule: .daily, tags: ["Health"]),
             Item(kind: .task, title: "Review the first prototype", date: time(17), estimatedMinutes: 20, folder: "Work", tags: ["Design"]),
             Item(kind: .event, title: "Design review · Anna", date: time(10), end: time(11)),
             Item(kind: .event, title: "Dinner with Pete", date: time(19), end: time(20)),
@@ -202,19 +273,82 @@ struct Editor: Identifiable {
 
     func reloadDisk() {
         guard let workspace else { return }
+        diskGeneration &+= 1
         do {
-            let next = try workspace.read()
-            if next != disk { disk = next; merge() }
-            let recovered = try workspace.recoveredNotes()
-            if recovered != recoveredNotes { recoveredNotes = recovered }
-            lastRefresh["Workspace"] = .now
-        }
-        catch { message = error.localizedDescription }
+            try applyDisk(workspace.read(), recovered: workspace.recoveredNotes(), workspace: workspace)
+        } catch { message = error.localizedDescription }
     }
+
+    func pollWorkspace() async {
+        Task { await outboundHooks.flush() }
+        guard let workspace, !pollingDisk else { return }
+        pollingDisk = true
+        defer { pollingDisk = false }
+        let generation = diskGeneration
+        do {
+            let (records, recovered) = try await Task.detached(priority: .utility) {
+                (try workspace.read(), try workspace.recoveredNotes())
+            }.value
+            // Local writes and explicit refreshes take precedence over a slow iCloud read.
+            guard self.workspace?.url == workspace.url, generation == diskGeneration else { return }
+            try applyDisk(records, recovered: recovered, workspace: workspace)
+        } catch {
+            if self.workspace?.url == workspace.url, generation == diskGeneration { message = error.localizedDescription }
+        }
+    }
+
+    private func applyDisk(_ records: [Item], recovered: [RecoveredNote], workspace: Workspace) throws {
+        var next = records
+        // Retain the last workspace copy of tasks from the retired Reminders connection.
+        // The original reminder stays in its account when the local task is edited.
+        if !appleServices.contains(.reminders) {
+            for index in next.indices where next[index].kind == .task && next[index].apple != nil {
+                next[index].apple = nil
+                next[index].sourceName = nil
+                next[index].readOnly = false
+            }
+        }
+        var ids = Set(next.map(\.id) + next.compactMap { $0.sharedRevision?.key })
+        for task in next where task.kind == .task && task.completed && !task.deleted && task.archivedAt == nil && task.apple == nil && task.remote == nil && task.repeatRule != .none {
+            guard let following = nextRepeatingTask(task), ids.insert(following.id).inserted else { continue }
+            let saved = try workspace.write(following)
+            next.append(saved)
+            if !demo, saved.notificationMinutes != nil { Task { try? await MacServices.schedule(saved) } }
+        }
+        if next != disk {
+            if !demo { MacServices.retireAlerts(for: next) }
+            disk = next; merge()
+        }
+        if recovered != recoveredNotes { recoveredNotes = recovered }
+        lastRefresh["Workspace"] = .now
+    }
+    private func nextRepeatingTask(_ item: Item) -> Item? {
+        guard let due = item.date else { return nil }
+        let unit: Calendar.Component
+        switch item.repeatRule {
+        case .daily: unit = .day
+        case .weekly: unit = .weekOfYear
+        case .monthly: unit = .month
+        case .yearly: unit = .year
+        case .none: return nil
+        }
+        var calendar = Calendar.current
+        if let zone = item.timeZone.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
+        guard let date = calendar.date(byAdding: unit, value: 1, to: due) else { return nil }
+        let parent = item.sharedRevision?.key ?? item.id
+        let digest = SHA256.hash(data: Data(("repeat:" + parent.uuidString).utf8))
+        var next = Item(kind: .task, title: item.title, body: item.body, date: date, allDay: item.allDay,
+                        timeZone: item.timeZone, priority: item.priority, estimatedMinutes: item.estimatedMinutes,
+                        referenceURLs: item.referenceURLs, notificationMinutes: item.notificationMinutes, repeatRule: item.repeatRule,
+                        folder: item.folder, tags: item.tags, subtasks: item.subtasks.map { Subtask(id: $0.id, title: $0.title) })
+        next.id = Data(digest.prefix(16)).withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+        return next
+    }
+
     func refresh(focus requestedDay: Date? = nil) {
         reloadDisk()
         guard !demo || fixture else { return }
-        for service in AppleService.allCases {
+        for service in appleServices {
             let available = apple.lists(service)
             sources[service] = available
             if defaults.object(forKey:"selected." + service.rawValue) == nil, !available.isEmpty {
@@ -229,7 +363,7 @@ struct Editor: Identifiable {
         refreshTask = Task {
             var next: [Item] = []
             var loadedReminders: Set<String> = []
-            for service in AppleService.allCases {
+            for service in appleServices {
                 let ids = Set((sources[service] ?? []).map(\.id)).intersection(selectedSources[service] ?? [])
                 guard apple.authorized(service), !ids.isEmpty else { continue }
                 do {
@@ -302,24 +436,30 @@ struct Editor: Identifiable {
                 item.workBlockFor = overlay.workBlockFor
                 item.reviewedDay = overlay.reviewedDay
                 item.plannedDay = overlay.plannedDay
+                item.boardPlacement = overlay.boardPlacement
+                item.archivedAt = overlay.archivedAt
                 item.inboxOverride = overlay.inboxOverride
                 item.state = overlay.state
                 item.revision = overlay.revision
             }
             byID[item.id] = item
         }
-        if let id = topBarTaskID, let item = byID[id], item.kind != .task || item.deleted || item.completed {
+        if let id = focus.log.session?.taskID, let task = byID[id],
+           task.completed || task.deleted || task.archivedAt != nil {
+            focus.end()
+        }
+        if let id = topBarTaskID, let item = byID[id], item.kind != .task || item.deleted || item.completed || item.archivedAt != nil {
             setTopBarTask(nil)
         }
         savedViews = byID.values.filter { !$0.deleted }.compactMap(\.savedView).sorted { $0.name < $1.name }
-        let live = byID.values.filter { !$0.deleted }
-        folderNames = Set(live.filter { $0.groupType == "Folder" }.map(\.title) + live.map(\.folder).filter { !$0.isEmpty }).sorted()
+        archivedItems = byID.values.filter { $0.isPlannerItem && !$0.deleted && $0.archivedAt != nil }.sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
+        let live = byID.values.filter { !$0.deleted && $0.archivedAt == nil }
+        folderNames = Set(live.filter { $0.groupType == "Folder" }.map(\.title) + live.filter(\.isPlannerItem).map(\.folder).filter { !$0.isEmpty }).sorted()
         tagNames = Set(live.filter { $0.groupType == "Tag" }.map(\.title) + live.flatMap(\.tags)).sorted()
-        items = byID.values.filter { $0.savedView == nil && $0.groupType == nil }.sorted { a,b in
+        items = byID.values.filter { $0.isPlannerItem && $0.archivedAt == nil }.sorted { a,b in
             if a.date == b.date { return a.title.localizedStandardCompare(b.title) == .orderedAscending }
             return (a.date ?? .distantFuture) < (b.date ?? .distantFuture)
         }
-        if !demo { MacServices.widget(items) }
         scheduleCalendarPlanSync()
     }
 
@@ -423,6 +563,7 @@ struct Editor: Identifiable {
             workspace = destination; workspacePath = url.path; reloadDisk()
     }
     func navigate(_ next: Page) {
+        connections = false
         if page == next {
             if next == .today, !Calendar.current.isDateInToday(day) { day = .now }
             return
@@ -432,16 +573,16 @@ struct Editor: Identifiable {
     private func visit(_ next: Page) {
         railHistory.removeAll()
         rail = next == .upcoming ? .inbox : .queue
-        showRail = !compactWorkspace && (next == .today || next == .calendar || next == .upcoming)
+        showRail = false
         selection = nil; search = ""; page = next
         if case .saved(let id) = next, let view = savedViews.first(where: { $0.id == id }) { layout = view.layout; search = view.query }
-        if next == .today { day = .now }; if next == .upcoming { day = .now; layout = .list; rail = .inbox }; if next == .tasks { layout = .list }
+        if next == .today { day = .now }; if next == .upcoming { day = .now; layout = .list; rail = .inbox }; if next == .tasks || next == .inbox { layout = .list }
     }
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
     func back() { if let p = backStack.popLast() { forwardStack.append(page); visit(p) } }
     func forward() { if let p = forwardStack.popLast() { backStack.append(page); visit(p) } }
-    func select(_ id: UUID) { openRail(.details); selection = id }
+    func select(_ id: UUID) { connections = false; openRail(.details); selection = id }
     private var creationPage: Page {
         if case .saved(let id) = page { return savedViews.first { $0.id == id }?.origin ?? .inbox }
         return page
@@ -456,11 +597,10 @@ struct Editor: Identifiable {
         default: return .task
         }
     }
-    @Published var nutritionTab: NutritionTab = .pantry
-    @Published private(set) var nutritionAddRequest = 0
-    var creationLabel: String { page == .trainingNutrition ? nutritionTab.addLabel : "New " + creationKind.rawValue }
+    var creationLabel: String { "New " + creationKind.rawValue }
     func createOnPage() {
-        if page == .trainingNutrition { nutritionAddRequest += 1 }
+        if connections || page == .lists { navigate(.plan) }
+        if page == .plan { backlogCapture = true }
         else { new(creationKind) }
     }
     private var pendingCapture: Editor?
@@ -502,6 +642,7 @@ struct Editor: Identifiable {
         if kind == .task && date == nil && item.date != nil { item.allDay = true }
         item.tags = tags
         switch origin {
+        case .plan where kind == .task: item.folder = boardList ?? ""
         case .collection(let id): item.collectionID = id
         case .folder(let name): item.folder = name
         case .tag(let name): if !item.tags.contains(name) { item.tags.append(name) }
@@ -519,6 +660,10 @@ struct Editor: Identifiable {
         do {
             guard let workspace else { throw PlannerError.message("Choose a workspace folder in Connections first.") }
             var item = input
+            if item.kind == .task {
+                if !item.completed { item.completedAt = nil }
+                else if original?.completed == false && item.completedAt == nil { item.completedAt = .now }
+            }
             item.title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !item.title.isEmpty else { throw PlannerError.message("Give this item a title.") }
             guard !item.readOnly else { throw PlannerError.message("This item belongs to a read-only calendar.") }
@@ -559,7 +704,7 @@ struct Editor: Identifiable {
             if !demo && (item.notificationMinutes != nil || original?.notificationMinutes != nil) {
                 Task { do { try await MacServices.schedule(item) } catch { message = error.localizedDescription } }
             }
-            if recordHistory && !undoing { history.append((original, item, false)) }
+            if recordHistory && !undoing { recordChange((original, item, false)) }
             // Publish the record returned by the coordinated write as part of this save.
             if let index = disk.firstIndex(where: { $0.id == item.id }) { disk[index] = item }
             else { disk.append(item) }
@@ -568,23 +713,33 @@ struct Editor: Identifiable {
             if selectSaved, recordHistory, !undoing, original == nil, item.kind == .task, page == .tasks {
                 lastCreatedTaskID = item.id
             }
+            if item.kind == .task {
+                let event: HookEvent
+                if original == nil { event = .created }
+                else if original?.completed != item.completed { event = item.completed ? .completed : .reopened }
+                else { event = .updated }
+                outboundHooks.enqueue(event, item: item, workspace: workspacePath)
+            }
             if isNative { refresh() }
+            else if item.kind == .task && item.completed && item.repeatRule != .none { reloadDisk() }
             return true
         } catch { message = error.localizedDescription; return false }
     }
-    func setPlannedDay(_ day: String?, for id: UUID, recordHistory: Bool = true) -> Bool {
+    func setPlannedDay(_ day: String?, for id: UUID, recordHistory: Bool = true, placement: BoardPlacement? = nil) -> Bool {
         guard var task = active.first(where: { $0.id == id && $0.kind == .task }), let workspace else {
             message = "This task is no longer available."
             return false
         }
-        guard task.plannedDay != day else { return true }
+        guard task.plannedDay != day || task.boardPlacement != placement else { return true }
         guard day == nil || !task.completed else { message = "Reopen this task before planning it."; return false }
         do {
             // Planning is a workspace annotation. The source owns the reminder's due date and alerts.
             let original = task
             task.plannedDay = day
+            task.boardPlacement = placement
             let saved = try workspace.write(task)
-            if recordHistory { history.append((original, saved, true)) }
+            outboundHooks.enqueue(.updated, item: saved, workspace: workspacePath)
+            if recordHistory { recordChange((original, saved, true)) }
             reloadDisk()
             return true
         } catch { message = error.localizedDescription; return false }
@@ -592,7 +747,39 @@ struct Editor: Identifiable {
 
     @discardableResult func undoEdit() -> Bool {
         guard !history.isEmpty else { return false }
-        return undoChange(at: history.count - 1)
+        let change = history[history.count - 1]
+        guard undoChange(at: history.count - 1) else { return false }
+        if let baseline = storedRecord(id: change.after.id) { redoStack.append((change, baseline)) }
+        return true
+    }
+
+    @discardableResult func redoEdit() -> Bool {
+        guard let entry = redoStack.last, let current = storedRecord(id: entry.baseline.id) else { return false }
+        let change = entry.change
+        var baseline = entry.baseline
+        baseline.modified = current.modified
+        baseline.revision = current.revision
+        let compatible = change.planOnly
+            ? current.plannedDay == baseline.plannedDay && current.boardPlacement == baseline.boardPlacement
+            : current == baseline
+        guard compatible else { message = "This task changed after Undo. Open it to review the latest version."; return false }
+        undoing = true
+        defer { undoing = false }
+        let applied: Bool
+        if change.planOnly {
+            applied = setPlannedDay(change.after.plannedDay, for: current.id, recordHistory: false, placement: change.after.boardPlacement)
+        } else if current.deleted != change.after.deleted {
+            applied = remove(current)
+        } else {
+            var next = change.after
+            next.revision = current.revision
+            next.apple = current.apple
+            applied = save(next, original: current, destination: current.apple?.calendarID, selectSaved: false, recordHistory: false)
+        }
+        guard applied, let after = storedRecord(id: current.id) else { return false }
+        redoStack.removeLast()
+        history.append((change.before, after, change.planOnly))
+        return true
     }
 
     @discardableResult func undoBooking(_ block: Item) -> Bool {
@@ -611,11 +798,11 @@ struct Editor: Identifiable {
             return false
         }
         if change.planOnly {
-            guard current.plannedDay == change.after.plannedDay else {
+            guard current.plannedDay == change.after.plannedDay, current.boardPlacement == change.after.boardPlacement else {
                 message = "This task’s plan changed since that edit."
                 return false
             }
-            guard setPlannedDay(change.before?.plannedDay, for: current.id, recordHistory: false) else { return false }
+            guard setPlannedDay(change.before?.plannedDay, for: current.id, recordHistory: false, placement: change.before?.boardPlacement) else { return false }
             history.remove(at: index)
             return true
         }
@@ -660,8 +847,23 @@ struct Editor: Identifiable {
             let key = Item.dayKey(date)
             if desired { next.habitDays.append(key) } else { next.habitDays.removeAll { $0 == key } }
         } else { next.completed = desired }
-        _ = save(next, original: current, destination: current.apple?.calendarID, selectSaved: selectSaved)
+        if save(next, original: current, destination: current.apple?.calendarID, selectSaved: selectSaved), next.completed, focus.log.session?.taskID == next.id { focus.end() }
     }
+    func archive(_ item: Item, restore: Bool = false) {
+        guard let workspace, var current = (restore ? archivedItems : active).first(where: { $0.id == item.id }) else { return }
+        do {
+            current.archivedAt = restore ? nil : .now
+            _ = try workspace.write(current)
+            outboundHooks.enqueue(.updated, item: current, workspace: workspacePath)
+            if !demo, current.apple == nil, current.notificationMinutes != nil {
+                Task { do { try await MacServices.schedule(current) } catch { message = error.localizedDescription } }
+            }
+            if !restore, focus.log.session?.taskID == current.id { focus.end() }
+            if selection == current.id { closeDetails() }
+            reloadDisk()
+        } catch { message = error.localizedDescription }
+    }
+
     @discardableResult func remove(_ item: Item) -> Bool {
         do {
             guard let workspace, !item.readOnly else { return false }
@@ -671,11 +873,12 @@ struct Editor: Identifiable {
                 next.apple = nil
                 guard save(next, original: nil, destination: ref.calendarID, selectSaved: false, recordHistory: false) else { return false }
                 selection = nil
-                if !undoing { history.append((item, next, false)) }
+                if !undoing { recordChange((item, next, false)) }
                 return true
             }
             _ = try workspace.write(next); selection = nil
-            if !undoing { history.append((item, next, false)) }
+            outboundHooks.enqueue(next.deleted ? .deleted : .created, item: next, workspace: workspacePath)
+            if !undoing { recordChange((item, next, false)) }
             if !demo && item.notificationMinutes != nil { Task { try? await MacServices.schedule(next) } }
             external.removeAll { $0.id == item.id || ($0.apple != nil && $0.apple == item.apple) }
             refresh()
@@ -702,6 +905,7 @@ struct Editor: Identifiable {
             if source == .trash { return item.deleted }
             guard !item.deleted else { return false }
             switch source {
+            case .lists: return false
             case .collections: return item.kind == .collection
             case .collection(let id): return item.collectionID == id
             case .today: return item.isOnAgenda(on: day)

@@ -38,8 +38,8 @@ private struct PinnedToday: Widget {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
       VStack(alignment: .leading) {
         if let s = entry.snapshot, Calendar.current.isDate(s.day, inSameDayAs: entry.date) {
-          Text("\(s.food) \(s.foodLabel.lowercased())").font(.headline)
-          Text("\(s.tasks.map(String.init) ?? "—") tasks · \(s.training(at:entry.date))").font(
+          Text(s.foodSummary).font(.headline)
+          Text("\(s.tasks.map(String.init) ?? "—") \(s.tasks == 1 ? "task" : "tasks") · \(s.training(at:entry.date))").font(
             .caption)
           Text(
             (s.workout(at: entry.date).map {

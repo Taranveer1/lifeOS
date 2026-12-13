@@ -1,10 +1,63 @@
 import XCTest
 import UIKit
+import SwiftUI
 import EventKit
 import Vision
 @testable import LifeOS
 
 final class FoodScanTests: XCTestCase {
+    @MainActor func testFocusRetainsOriginalDurationAndLogsEachCompletionOnce() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let journal = Journal(file: file)
+        let start = Date.now
+        XCTAssertTrue(journal.change {
+            $0.startFocus(key: "task", title: "Task", minutes: 25, at: start)
+            $0.estimates = ["task": 60]
+        })
+        let reopened = Journal(file: file)
+        XCTAssertEqual(reopened.data.focusTimer?.duration, 1500)
+        reopened.finishFocus(for: "task", at: start.addingTimeInterval(5))
+        reopened.finishFocus(for: "task", at: start.addingTimeInterval(30))
+        XCTAssertEqual(reopened.data.focusLog?.count, 1)
+        XCTAssertEqual(try XCTUnwrap(reopened.data.focusLog?.first?.minutes), 5.0 / 60, accuracy: 0.001)
+
+        // Older paused timers only saved their remaining seconds and the task's estimate.
+        var legacy = journal.data
+        legacy.focusTimer?.originalDuration = nil
+        legacy.focusTimer?.remaining = 600
+        legacy.focusTimer?.started = nil
+        legacy.estimates = ["task": 25]
+        try JSONEncoder().encode(legacy).write(to: file)
+        let migrated = Journal(file: file)
+        XCTAssertTrue(migrated.change { $0.estimates = ["task": 60] })
+        migrated.finishFocus(for: "task", at: start)
+        XCTAssertEqual(migrated.data.focusLog?.first?.minutes, 15)
+    }
+
+    @MainActor func testPartialFoodEnergyHasNoRemainingCalorieEstimate() throws {
+        let day = Date.now
+        let known = Entry(date: day, meal: .lunch, food: Food(id: "known", name: "Known", kcal100: 80, source: "test"), grams: 100)
+        let unknown = Entry(date: day, meal: .lunch, food: Food(id: "unknown", name: "Unknown", source: "test"), grams: 100)
+        let mixed = LoggedEnergy([known, unknown])
+        XCTAssertTrue(mixed.isPartial)
+        XCTAssertEqual(mixed.calories, 80)
+        XCTAssertNil(LoggedEnergy([unknown]).calories)
+        XCTAssertFalse(LoggedEnergy([]).isPartial)
+        let snapshot = TodaySnapshot(day: day, calories: 80, goal: 2000, partial: true, hasKnownCalories: true,
+                                     tasks: nil, scheduled: [], hadTraining: false, finishedTraining: false, updated: day)
+        XCTAssertEqual(snapshot.food, "80")
+        XCTAssertEqual(snapshot.foodLabel, "Known calories")
+        XCTAssertEqual(TodaySnapshot.blank(at: day).foodLabel, "No food logged")
+        var legacy = TodaySnapshot.blank(at: day)
+        legacy.hasKnownCalories = nil
+        let restored = try JSONDecoder().decode(TodaySnapshot.self, from: JSONEncoder().encode(legacy))
+        XCTAssertEqual(restored.foodSummary, "No calories recorded")
+        var legacyPartial = snapshot
+        legacyPartial.hasKnownCalories = nil
+        XCTAssertEqual(legacyPartial.foodSummary, "80 known calories")
+    }
+
     @MainActor func testTaskWorkspaceReconnectAndLocalRetention() async throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let local = base.appendingPathComponent("Phone", isDirectory: true)
@@ -40,6 +93,43 @@ final class FoodScanTests: XCTestCase {
         }
         XCTAssertEqual(ActivityStore.sleepDuration(intervals), 105)
         XCTAssertNil(ActivityStore.sleepDuration([]))
+    }
+
+    func testHealthMetricDisplayUnits() {
+        for metric in HealthMetric.sleep {
+            XCTAssertEqual(HealthMetric.formatted(451, for: metric), "7h 31m")
+            XCTAssertEqual(HealthMetric.chartValue(450, for: metric), 7.5)
+            XCTAssertEqual(HealthMetric.unit(metric), "h")
+        }
+        XCTAssertEqual(ActivityStore.duration(479.9), "8h")
+        XCTAssertEqual(ActivityStore.duration(35), "35 min")
+        XCTAssertEqual(ActivityStore.duration(0.1), "<1 min")
+        XCTAssertEqual(ActivityStore.duration(0), "0 min")
+        XCTAssertEqual(ActivityStore.duration(nil), "—")
+        XCTAssertEqual(HealthMetric.chartValue(80, for: "Weight", pounds: true), 176.3698, accuracy: 0.001)
+        XCTAssertEqual(HealthMetric.unit("Weight", pounds: true), "lb")
+        XCTAssertEqual(HealthMetric.formatted(17, for: "Breathing rate"), "17 breaths/min")
+        XCTAssertEqual(HealthMetric.formatted(20, for: "Body fat"), "20%")
+    }
+
+    @MainActor func testSleepComparisonUsesReadableDuration() {
+        let rows = (0..<8).map { index in
+            DailyReading(date: Date(timeIntervalSinceReferenceDate: Double(index) * 86_400), value: index == 7 ? 450 : 360)
+        }
+        XCTAssertEqual(ActivityStore.comparison("Sleep duration", rows: rows), "1h 30m above the average of the previous 7 recorded nights.")
+    }
+
+    func testWorkoutPaceUsesSportAndCarriesRoundedSeconds() {
+        var session = ActivitySession(id: UUID(), date: .now, minutes: 4.999, km: 1, name: "Run")
+        XCTAssertEqual(session.averagePaceOrSpeed, "5:00 /km")
+        session.name = "Swim"
+        session.minutes = 20
+        XCTAssertEqual(session.averagePaceOrSpeed, "2:00 /100 m")
+        XCTAssertEqual(ActivitySession.distance(0.025, sport: .swim), "25 m")
+        session.name = "Cycling"
+        XCTAssertEqual(session.averagePaceOrSpeed, "3 km/h")
+        session.km = nil
+        XCTAssertEqual(session.averagePaceOrSpeed, "—")
     }
 
     func testFoodPhotoSuggestsBanana() async throws {
@@ -333,6 +423,19 @@ final class PlatformTests: XCTestCase {
         try service.save(moved,previous:original,journal:journal,publish:true)
         XCTAssertEqual(ourEvents().count,1)
         XCTAssertEqual(ourEvents().first?.startDate,moved.start)
+        // Simulate termination between the EventKit save and journal commit.
+        XCTAssertTrue(journal.change {
+            $0.blocks = [original]
+            $0.pendingPublication = PendingPublication(draft: moved, previous: original)
+        })
+        let reopened = Journal(file: file)
+        service.recoverPublication(reopened)
+        service.recoverPublication(reopened)
+        XCTAssertNil(reopened.data.pendingPublication)
+        XCTAssertEqual(reopened.sessions.count, 1)
+        XCTAssertEqual(reopened.sessions.first?.start, moved.start)
+        XCTAssertEqual(reopened.sessions.first?.eventID, ourEvents().first?.eventIdentifier)
+        XCTAssertEqual(ourEvents().count, 1)
     }
     #endif
 
@@ -359,6 +462,72 @@ private final class CoachStub: URLProtocol {
 }
 
 final class DailyPerformanceTests: XCTestCase {
+    @MainActor func testPopulatedSleepTrendsRendersHoursAtPhoneWidth() throws {
+        let today = Calendar.current.startOfDay(for: .now)
+        let health = ActivityStore()
+        health.trends["Sleep duration"] = try [405, 463, 421, 485, 390, 476, 430, 450].enumerated().map { index, minutes in
+            let day = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: index - 7, to: today))
+            return DailyReading(date: day, value: Double(minutes))
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let view = TrendsView()
+            .environmentObject(health)
+            .environmentObject(Journal(file: file))
+            .padding(16)
+            .frame(width: 390, alignment: .leading)
+            .background(Ink.paper)
+            .environment(\.colorScheme, .light)
+        let controller = UIHostingController(rootView: view)
+        let size = controller.sizeThatFits(in: CGSize(width: 390, height: 800))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        controller.safeAreaRegions = []
+        controller.view.frame = CGRect(origin: .zero, size: size)
+        controller.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+        }
+        let screenshot = XCTAttachment(image: image)
+        screenshot.name = "Populated sleep trends at iPhone width"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        XCTAssertTrue(lines.contains { $0.lowercased().filter { !$0.isWhitespace }.contains("7h30m") }, lines.joined(separator: "\n"))
+    }
+
+    @MainActor func testCurrentSleepDurationPrecedesOlderCompleteScore() throws {
+        let health = ActivityStore()
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let prior = try XCTUnwrap(cal.date(byAdding: .day, value: -1, to: today))
+        health.updated = today
+        for offset in 1...4 {
+            let date = try XCTUnwrap(cal.date(byAdding: .day, value: -offset, to: today))
+            health.dailyIndex["Sleep onset", default: [:]][date] = 630
+        }
+        health.dailyIndex["Sleep duration"] = [today: 450, prior: 480]
+        health.dailyIndex["Awake minutes"] = [prior: 0]
+        health.dailyIndex["Awakenings"] = [prior: 0]
+        let (date, score) = health.latestPerformance(.sleep, on: today, blocks: [])
+        XCTAssertEqual(date, today)
+        XCTAssertNil(score.value)
+        health.dailyIndex["Sleep duration"]?[today] = nil
+        let (fallback, previous) = health.latestPerformance(.sleep, on: today, blocks: [])
+        XCTAssertEqual(fallback, prior)
+        XCTAssertEqual(previous.value, 100)
+    }
     func testSleepComponentsAndMissingStages() {
         let score = PerformanceMath.sleep(minutes:480,offset:630,prior:[630,630,630],awake:0,wakes:0)
         XCTAssertEqual(score.value,100)
@@ -488,7 +657,7 @@ extension DailyPerformanceTests {
         XCTAssertEqual(days.count,8)
         let today = try XCTUnwrap(days.first)
         XCTAssertEqual(today.food,"1860"); XCTAssertEqual(today.tasks,1)
-        XCTAssertEqual(today.training(at:now),"Rest day")
+        XCTAssertEqual(today.training(at:now),"No training planned")
         XCTAssertEqual(days.dropFirst().first?.training(at:tomorrow),"Pool technique")
         await board.update(try XCTUnwrap(board.tasks.first),.complete(true))
         XCTAssertTrue(journal.change { $0.blocks?[0].completed = true })
@@ -496,5 +665,243 @@ extension DailyPerformanceTests {
         days = SnapshotStorage.read()
         XCTAssertEqual(days.first?.tasks,0)
         XCTAssertEqual(days.dropFirst().first?.training(at:tomorrow),"Training complete")
+    }
+}
+
+final class PersonalRecoveryTests: XCTestCase {
+    @MainActor func testEncryptedRecoveryAndRetry() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: base); prefs.removePersistentDomain(forName: suite) }
+        let source = PhoneTasks(local: base.appending(path: "source"), defaults: prefs)
+        let target = PhoneTasks(local: base.appending(path: "target"), defaults: prefs)
+        await source.refresh()
+        let added = await source.add("Ride", to: .today)
+        XCTAssertTrue(added)
+        let before = try XCTUnwrap(source.tasks.first)
+        let result = await source.update(before, .save(title: "Easy ride", date: nil, allDay: false, lane: .week, estimate: 45))
+        XCTAssertTrue(result)
+        let task = try XCTUnwrap(source.tasks.first)
+        XCTAssertEqual(task.revision, before.revision + 1)
+        XCTAssertEqual(task.estimatedMinutes, 45)
+        let j = Journal(file: base.appending(path: "journal"))
+        let food = try XCTUnwrap(Catalog.byID["usda-173944"])
+        let entry = Entry(date: .now, meal: .lunch, food: food, grams: 50, servingCount: 0.5)
+        let batch = PantryBatch(name: food.name, food: food, grams: 175)
+        let weight = WeighIn(date: .now, kg: 75)
+        let ride = PlanBlock(title: "Ride", sport: .bike, start: .now, minutes: 45, detail: "")
+        XCTAssertTrue(j.change {
+            $0.entries = [entry]
+            $0.pantry = [batch]
+            $0.weights = [weight]
+            $0.blocks = [ride]
+            $0.calorieTarget = 2200
+            $0.startFocus(key: task.id.lastPathComponent, title: task.title, minutes: 45)
+        })
+        XCTAssertTrue(j.change { $0.finishFocus(at: .now) })
+        XCTAssertFalse(j.snapshots.isEmpty)
+        let backup = try PersonalBackup.capture(journal: j, board: source)
+        let key = UUID().uuidString
+        let bytes = try backup.encrypted(password: key)
+        XCTAssertFalse(String(decoding: bytes, as: UTF8.self).contains("Easy ride"))
+        XCTAssertThrowsError(try PersonalBackup.open(bytes, password: "wrong passphrase"))
+        var bad = bytes
+        bad[bad.count - 1] ^= 1
+        XCTAssertThrowsError(try PersonalBackup.open(bad, password: key))
+        let decoded = try PersonalBackup.open(bytes, password: key)
+        let other = Journal(file: base.appending(path: "other"))
+        XCTAssertTrue(other.change { $0.calorieTarget = 1800 })
+        try await target.restore(decoded, journal: other)
+        let old = try XCTUnwrap(other.snapshots.first)
+        XCTAssertEqual(try JSONDecoder().decode(JournalData.self, from: Data(contentsOf: old)).calorieTarget, 1800)
+        let restored = try XCTUnwrap(target.tasks.first)
+        await target.update(restored, .complete(true))
+        try await target.restore(decoded, journal: other)
+        XCTAssertEqual(target.tasks.count, 1)
+        XCTAssertTrue(try XCTUnwrap(target.tasks.first).completed)
+        XCTAssertEqual(try JSONDecoder().decode(JournalData.self, from: Data(contentsOf: old)).calorieTarget, 1800)
+        let restarted = Journal(file: other.file)
+        XCTAssertEqual(restarted.data.entries, [entry])
+        XCTAssertEqual(restarted.data.pantry, [batch])
+        XCTAssertEqual(restarted.data.weights.first?.id, weight.id)
+        XCTAssertEqual(restarted.data.weights.first?.kg, weight.kg)
+        XCTAssertEqual(restarted.data.blocks, [ride])
+        XCTAssertEqual(other.data.calorieTarget, 2200)
+        XCTAssertEqual(other.data.focusLog?.first?.taskKey, task.id.lastPathComponent)
+        let invalid = PersonalBackup(version: 1, date: .now, journal: JournalData(), tasks: ["../x": Data()])
+        XCTAssertThrowsError(try invalid.validate())
+    }
+
+    @MainActor func testPlannedTaskWithLaterDeadlineAppearsInDigest() throws {
+        let cal = Calendar.current
+        let now = cal.startOfDay(for: .now)
+        let due = try XCTUnwrap(cal.date(byAdding: .day, value: 3, to: now))
+        let task = WorkspaceTask(id: URL(fileURLWithPath: "/todo.json"), title: "Review", folder: "Work",
+            created: now, date: due, plannedDay: PlanningLane.dayKey(now), placement: nil,
+            completed: false, completedAt: nil, writable: true, revision: 1, allDay: true)
+        var data = JournalData()
+        data.reminders = ReminderSettings(enabled: true)
+        let alerts = AgendaService.reminders(data: data, tasks: [task], now: now)
+        XCTAssertTrue(alerts.contains { $0.4.hasPrefix("task:") && cal.isDate($0.1, inSameDayAs: now) })
+        XCTAssertTrue(alerts.contains { $0.4.hasPrefix("task:") && cal.isDate($0.1, inSameDayAs: due) })
+    }
+}
+
+final class TrainingDashboardTests: XCTestCase {
+    private let cal = Calendar.current
+    private var day: Date { cal.startOfDay(for: Date.now) }
+
+    @MainActor func testTargetUsesOnlyEarlierQualifiedDaysAndSelectedRecovery() throws {
+        let health = ActivityStore()
+        for i in 1...14 {
+            let date = try XCTUnwrap(cal.date(byAdding: .day, value: -i, to: day))
+            health.dailyIndex["Heart rate coverage", default: [:]][date] = i <= 4 ? 60 : 1
+            health.dailyIndex["Heart rate load", default: [:]][date] = 70
+            health.dailyIndex["Overnight HRV", default: [:]][date] = 50
+            health.dailyIndex["Resting heart rate", default: [:]][date] = 60
+        }
+        func latest() throws -> StrainDay {
+            try XCTUnwrap(health.strainHistory(ending: day, days: 1, blocks: []).first)
+        }
+        health.dailyIndex["Overnight HRV"]?[day] = 62
+        health.dailyIndex["Resting heart rate"]?[day] = 54
+        XCTAssertNil(try latest().target)
+        let fifth = try XCTUnwrap(cal.date(byAdding: .day, value: -5, to: day))
+        health.dailyIndex["Heart rate coverage"]?[fifth] = 45
+        let higher = try XCTUnwrap(latest().target)
+        XCTAssertEqual(try latest().status, "Awaiting activity")
+        health.dailyIndex["Heart rate load"]?[day] = 800
+        health.dailyIndex["Heart rate coverage"]?[day] = 550
+        XCTAssertEqual(try latest().target, higher)
+        XCTAssertEqual(try latest().status, "Above range")
+        health.dailyIndex["Overnight HRV"]?[day] = 29
+        health.dailyIndex["Resting heart rate"]?[day] = 80
+        XCTAssertLessThan(try XCTUnwrap(latest().target).upperBound, higher.upperBound)
+        health.dailyIndex["Overnight HRV"]?[day] = nil
+        health.dailyIndex["Resting heart rate"]?[day] = nil
+        XCTAssertNil(try latest().target)
+    }
+
+    func testMeasuredZonesDeduplicateOverlapAndSkipMissingMinutes() {
+        let workout = ActivitySession(id: UUID(), date: day, minutes: 6, name: "Run")
+        let start = Int(day.timeIntervalSince1970 / 60)
+        let peaks = [start: 119.0, start+1: 120, start+2: 140, start+4: 160, start+5: 180, start+6: 191]
+        let pulse = WorkoutPulse(workouts: [workout, workout], peaks: peaks, maxHR: 200)
+        XCTAssertEqual(pulse.zones, [1,1,1,1,1])
+        XCTAssertEqual(pulse.units, 15)
+        let stats = CardioComparison(ending: day, workouts: [workout], peaks: peaks, maxHR: 200)
+        XCTAssertNil(stats.change)
+        XCTAssertEqual(stats.recent, 15)
+        let strength = ActivitySession(id: UUID(), date: day, minutes: 6, name: "Strength training")
+        XCTAssertEqual(CardioComparison(ending: day, workouts: [strength], peaks: peaks, maxHR: 200).recent, 0)
+    }
+
+    @MainActor func testSixWeekHistoryRendersAtPhoneWidth() throws {
+        let health = ActivityStore()
+        health.requested = true
+        for i in 0..<42 {
+            let date = try XCTUnwrap(cal.date(byAdding: .day, value: -i, to: day))
+            for (key, value) in ["Sleep duration": 463.0, "Sleep onset": 1385, "Awakenings": 2,
+                                 "Awake minutes": 16, "REM sleep": 90, "Deep sleep": 72,
+                                 "Resting heart rate": i == 0 ? 52 : 56, "Overnight HRV": i == 0 ? 62 : 56,
+                                 "Heart rate coverage": 390, "Heart rate load": Double(50 + i * 7 % 90)] {
+                health.dailyIndex[key, default: [:]][date] = value
+            }
+            guard i.isMultiple(of: 2) else { continue }
+            let start = date.addingTimeInterval(7 * 3600)
+            let workout = ActivitySession(id: UUID(), date: start, minutes: Double(45 + i % 14), name: "Run")
+            health.workouts.append(workout)
+            health.workoutsByDay[date] = [workout]
+            for j in 0..<Int(workout.minutes) {
+                health.minutePeaks[Int(start.timeIntervalSince1970 / 60) + j] = Double(105 + (j + i) % 25 * 3)
+            }
+        }
+        let stats = CardioComparison(ending: day, workouts: health.workouts, peaks: health.minutePeaks, maxHR: 185)
+        XCTAssertEqual(stats.days, 21)
+        XCTAssertNotNil(stats.change)
+        XCTAssertEqual(stats.weeks.count, 6)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let journal = Journal(file: file)
+        func capture<Content: View>(_ name: String, width: CGFloat, style: ColorScheme,
+                                    size: DynamicTypeSize = .large, @ViewBuilder content: () -> Content) throws {
+            let view = content().padding(18).frame(width: width).background(Ink.paper)
+                .environmentObject(health).environmentObject(journal)
+                .environment(\.colorScheme, style).environment(\.dynamicTypeSize, size)
+                .tint(Ink.citrus)
+            let renderer = ImageRenderer(content: view)
+            let image = try XCTUnwrap(renderer.uiImage)
+            XCTAssertEqual(image.size.width, width)
+            let shot = XCTAttachment(image: image)
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        for style in [ColorScheme.light, .dark] {
+            try capture(style == .light ? "Training light" : "Training dark", width: 390, style: style) {
+                VStack(spacing: 16) {
+                    TrainingDates(offset: .constant(0), now: day, activeDays: Set(health.workoutsByDay.keys))
+                    PerformancePanel(day: day)
+                    CardioLoadCard(day: day)
+                }
+            }
+        }
+        try capture("Training large text", width: 375, style: .dark, size: .accessibility2) {
+            VStack(spacing: 16) {
+                TrainingDates(offset: .constant(0), now: day, activeDays: Set(health.workoutsByDay.keys))
+                PerformancePanel(day: day)
+                CardioLoadCard(day: day)
+            }
+        }
+        try capture("Activity details", width: 375, style: .light) {
+            VStack(spacing: 16) {
+                StrainHistory(ending: day)
+                WorkoutTrace(workout: health.workouts[0])
+            }
+        }
+    }
+}
+
+extension TrainingDashboardTests {
+    @MainActor func testStrengthLogRetainsSetsAfterHealthMatchingAndReload() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+            for url in Journal(file: file).snapshots { try? FileManager.default.removeItem(at: url) }
+        }
+        let journal = Journal(file: file)
+        let lift = Lift(name: "Row", sets: 4, reps: 8, kg: 22.5)
+        XCTAssertEqual(lift.volume, 720)
+        XCTAssertTrue(lift.valid)
+        XCTAssertFalse(Lift(name: "  ").valid)
+        let session = PlanBlock(title: "Strength", sport: .strength, start: day, minutes: 35, detail: "",
+                                completed: true, actualMinutes: 35, effort: 7, lifts: [lift], manuallyLogged: true)
+        XCTAssertTrue(journal.change { $0.blocks = [session] })
+        let watch = ActivitySession(id: UUID(), date: day, minutes: 36, name: "Strength training")
+        journal.autoMatch([watch])
+        journal.autoMatch([watch])
+        let saved = Journal(file: file).sessions
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved.first?.workoutID, watch.id)
+        XCTAssertEqual(saved.first?.lifts, [lift])
+        XCTAssertEqual(saved.first?.effort, 7)
+    }
+}
+
+extension TrainingDashboardTests {
+    func testHistoryMergesMatchedSessionsAndRetainsLocalDetailsIfHealthIsUnavailable() throws {
+        let watch = ActivitySession(id: UUID(), date: day, minutes: 41, km: 7, name: "Run")
+        let run = PlanBlock(title: "Easy run", sport: .run, start: day, minutes: 50, detail: "Park", completed: true,
+                            workoutID: watch.id, actualMinutes: 39, effort: 5)
+        let lift = PlanBlock(title: "Strength", sport: .strength, start: day.addingTimeInterval(3600), minutes: 25,
+                             detail: "", completed: true)
+        let focus = PlanBlock(title: "Read", sport: .focus, start: day, minutes: 20, detail: "", completed: true)
+        let entries = WorkoutEntry.merge([run, lift, focus], [watch])
+        XCTAssertEqual(entries.map(\.title), ["Strength", "Easy run"])
+        XCTAssertEqual(entries.map(\.minutes), [25, 41])
+        XCTAssertEqual(entries.last?.block?.effort, 5)
+        XCTAssertEqual(entries.last?.workout?.km, 7)
+        XCTAssertEqual(WorkoutEntry.merge([run], []).first?.minutes, 39)
+        XCTAssertEqual(WorkoutEntry.merge([], [watch]).first?.title, "Run")
     }
 }

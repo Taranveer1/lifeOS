@@ -8,19 +8,18 @@ app="${LIFEOS_BUILD_OUTPUT:-$PWD/build/Products.noindex}/LifeOS.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$products/LifeOS" "$app/Contents/MacOS/LifeOS.next"
 mv -f "$app/Contents/MacOS/LifeOS.next" "$app/Contents/MacOS/LifeOS"
+cp Server/lifeos.py "$app/Contents/Resources/lifeos-list-server.py"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+if [[ -n "${LIFEOS_MICROSOFT_CLIENT_ID:-}" ]]; then
+    plutil -insert LifeOSMicrosoftClientID -string "$LIFEOS_MICROSOFT_CLIENT_ID" "$app/Contents/Info.plist"
+fi
 if [[ ! -f "$app/Contents/Resources/LifeOS.icns" || Scripts/icon.swift -nt "$app/Contents/Resources/LifeOS.icns" ]]; then
     swift Scripts/icon.swift "$PWD/build/LifeOS.iconset"
     iconutil -c icns "$PWD/build/LifeOS.iconset" -o "$app/Contents/Resources/LifeOS.icns"
 fi
-sign_options=(--force)
-if [[ -n "${LIFEOS_APP_GROUP:-}" && -n "${LIFEOS_SIGN_IDENTITY:-}" ]]; then
-    Scripts/build-widget.sh
-    sign_options+=(--entitlements build/app.entitlements)
-elif [[ -d "$app/Contents/PlugIns/LifeOSToday.appex" ]]; then
-    echo "Rebuilding a widget-enabled app requires LIFEOS_APP_GROUP and LIFEOS_SIGN_IDENTITY." >&2
-    exit 1
+if [[ -d "$app/Contents/PlugIns/LifeOSToday.appex" ]]; then
+    rm -rf "$app/Contents/PlugIns/LifeOSToday.appex"
 fi
-codesign "${sign_options[@]}" --sign "${LIFEOS_SIGN_IDENTITY:--}" --identifier app.lifeos.planner "$app"
+codesign --force --sign "${LIFEOS_SIGN_IDENTITY:--}" --identifier app.lifeos.planner "$app"
 codesign --verify --strict "$app"
 echo "$app"

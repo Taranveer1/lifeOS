@@ -33,6 +33,8 @@ with subprocess.Popen([str(executable), "--mcp", "--demo"], stdin=subprocess.PIP
     tools = {tool["name"] for tool in request("tools/list")["tools"]}
     assert tools >= {"search_items", "get_day", "get_item", "create_item", "update_item", "complete_task", "link_items", "undo_edit"}
     call("undo_edit", expect_error=True)
+    for removed_kind in ("habit", "collection"):
+        call("create_item", kind=removed_kind, title="Retired type", expect_error=True)
     due = datetime.now(timezone.utc).replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=2)
     task = record("create_item", kind="task", title="MCP round trip", date=due.isoformat())
     note = record("create_item", kind="note", title="Disposable agenda", body="First draft")

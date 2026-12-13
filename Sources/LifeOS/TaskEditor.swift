@@ -11,21 +11,18 @@ struct TaskEditor<Details: View>: View {
     @ViewBuilder let details: Details
 
     @State private var expanded = false
-    @State private var pickingDay = false
-    @State private var customDay = Date.now
-    @State private var lastTime: Date?
+    @State private var renaming = false
     @State private var clearedDate = false
+    @State private var linkDraft = ""
+    @State private var openLinks = false
+    @State private var linkError = ""
     @FocusState private var titleFocused: Bool
+    @FocusState private var cancelFocused: Bool
 
     private var calendar: Calendar {
         var calendar = Calendar.current
         if let zone = item.timeZone.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
         return calendar
-    }
-    private var hasTime: Bool { item.date != nil && !item.allDay }
-    private var tomorrow: Date { calendar.date(byAdding: .day, value: 1, to: .now) ?? .now }
-    private var lists: [SourceList] {
-        (planner.sources[.reminders] ?? []).filter { $0.writable && planner.selectedSources[.reminders, default: []].contains($0.id) }
     }
     private var canSave: Bool { !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !item.readOnly }
 
@@ -33,139 +30,115 @@ struct TaskEditor<Details: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "checklist").font(.system(size: 20, weight: .semibold)).foregroundStyle(coral)
-                    .frame(width: 42, height: 42).background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                    .frame(width: 42, height: 42).background(coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(editing ? "Edit task" : "New task").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.68))
-                    TextField("Task name", text: $item.title, prompt: Text("Task name").foregroundStyle(.white.opacity(0.63))).font(.system(size: 24, weight: .semibold))
-                        .textFieldStyle(.plain).foregroundStyle(.white).focused($titleFocused).accessibilityLabel("Task name").accessibilityIdentifier("task-title")
+                    Text(editing ? "Edit task" : "New task").font(.caption.weight(.semibold)).foregroundStyle(muted)
+                    if editing && !renaming {
+                        Button {
+                            renaming = true
+                        } label: {
+                            Text(item.title).font(.system(size: 24, weight: .semibold))
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                        }.buttonStyle(.plain).help("Edit task name").accessibilityLabel("Edit task name, " + item.title)
+                    } else {
+                        TextField("Task name", text: $item.title, prompt: Text("Task name").foregroundStyle(muted)).font(.system(size: 24, weight: .semibold))
+                            .textFieldStyle(.plain).foregroundStyle(ink).focused($titleFocused).accessibilityLabel("Task name").accessibilityIdentifier("task-title")
+                            .onAppear { titleFocused = true }
+                    }
                 }
-                ToolButton(icon: "xmark", hint: "Close task editor", dark: true) { dismiss() }
+                Spacer(minLength: 0)
+                ToolButton(icon: "xmark", hint: "Close task editor") { dismiss() }
                     .accessibilityIdentifier("sheet-close")
-            }.padding(20).background(shell).environment(\.colorScheme, .dark)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 15) {
-                    VStack(alignment: .leading, spacing: 11) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Due date", systemImage: "calendar").font(.callout.weight(.semibold))
-                            HStack(spacing: 6) {
-                                dayButton("Today", "task-date-today", selected: item.date.map(calendar.isDateInToday) == true) { setDay(.now) }
-                                dayButton("Tomorrow", "task-date-tomorrow", selected: item.date.map(calendar.isDateInTomorrow) == true) { setDay(tomorrow) }
-                                dayButton(customDayLabel, "task-date-custom", selected: hasCustomDay) {
-                                    customDay = item.date ?? .now
-                                    pickingDay = true
-                                }.popover(isPresented: $pickingDay) {
-                                    VStack(alignment: .trailing, spacing: 8) {
-                                        DatePicker("Due date", selection: $customDay, displayedComponents: .date)
-                                            .labelsHidden().datePickerStyle(.graphical).accessibilityLabel("Choose due date")
-                                        Button("Set date") { setDay(customDay); pickingDay = false }
-                                            .buttonStyle(PlannerActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                                    }.padding(12).modifier(PlannerSurface()).environment(\.timeZone, calendar.timeZone)
-                                }
-                                dayButton("No date", "task-date-none", selected: item.date == nil) {
-                                    if item.date != nil { clearedDate = true }
-                                    if hasTime { lastTime = item.date }
-                                    item.date = nil
-                                    item.allDay = false
-                                    item.plannedDay = nil
-                                }
-                            }
-                        }
-                        HStack {
-                            Label("Time", systemImage: "clock").font(.callout.weight(.semibold))
-                            Spacer()
-                            if let date = item.date, hasTime {
-                                DatePicker("Due time", selection: Binding(get: { date }, set: { item.date = $0 }), displayedComponents: .hourAndMinute)
-                                    .labelsHidden().accessibilityLabel("Due time").accessibilityIdentifier("task-time")
-                                Button {
-                                    lastTime = date
-                                    item.allDay = true
-                                    item.date = calendar.startOfDay(for: date)
-                                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(muted) }
-                                    .buttonStyle(.plain).help("Remove time").accessibilityLabel("Remove time").accessibilityIdentifier("task-remove-time")
-                            } else {
-                                Button("Add time", action: addTime).buttonStyle(.borderless).accessibilityIdentifier("task-add-time")
-                            }
-                        }
-                        if clearedDate && item.date == nil && (item.notificationMinutes != nil || item.repeatRule != .none) {
-                            Text("Saving without a date also clears the alert and repeat settings.")
-                                .font(.caption).foregroundStyle(muted)
-                        }
-                        if !item.completed && !item.happens(on: planner.taskPlanningDate) {
-                            Divider()
-                            planningToggle
-                        }
-                    }
-                    .padding(14).background(paper, in: RoundedRectangle(cornerRadius: 12))
-                    HStack {
-                        Label("List", systemImage: "list.bullet").font(.callout.weight(.semibold))
-                        Spacer()
-                        if item.remote != nil {
-                            Text(item.sourceName ?? "Connected list").foregroundStyle(muted)
-                        } else {
-                            Picker("Reminder list", selection: $destination) {
-                                if item.apple == nil { Text("LifeOS workspace").tag("") }
-                                if !destination.isEmpty && !lists.contains(where: { $0.id == destination }) {
-                                    Text(item.sourceName ?? "Selected reminder list").tag(destination)
-                                }
-                                ForEach(lists) { list in Text("\(list.title) · \(list.account)").tag(list.id) }
-                            }.labelsHidden().frame(maxWidth: 260, alignment: .trailing)
-                                .accessibilityLabel("Reminder list").accessibilityIdentifier("task-destination")
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("Notes", systemImage: "note.text").font(.callout.weight(.semibold))
-                        TextField("Add notes…", text: $item.body, axis: .vertical)
-                            .textFieldStyle(.plain).lineLimit(2...6)
-                            .accessibilityLabel("Task notes")
-                    }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(paper, in: RoundedRectangle(cornerRadius: 12))
-                    DisclosureGroup(isExpanded: $expanded) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if item.date != nil {
-                                Picker("Alert", selection: $item.notificationMinutes) {
-                                    Text("None").tag(Int?.none)
-                                    ForEach(Array(Set([0,5,10,15,30,60,1440] + [item.notificationMinutes].compactMap { $0 })).sorted(), id: \.self) { minute in
-                                        Text(minute == 0 ? "When due" : "\(minute) minutes before").tag(Optional(minute))
-                                    }
-                                }
-                                if !destination.isEmpty || item.repeatRule != .none {
-                                    Picker("Repeat", selection: $item.repeatRule) {
-                                        ForEach(RepeatRule.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-                                    }
-                                }
-                            }
-                            TaskEstimatePicker(minutes: $item.estimatedMinutes)
-                            Picker("Priority", selection: $item.priority) {
-                                ForEach(Array(Set([0, 1, 5, 9, item.priority])).sorted(), id: \.self) { priority in
-                                    Text(priority == 0 ? "None" : priority <= 4 ? "High" : priority == 5 ? "Medium" : "Low").tag(priority)
-                                }
-                            }
-                            Picker("Status", selection: $item.state) {
-                                ForEach(TaskState.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                            }
-                            Divider()
-                            details
-                        }.padding(.vertical, 10)
-                    } label: { Text("More options").font(.callout.weight(.semibold)) }
-                    .accessibilityIdentifier("task-options")
-                }.padding(.horizontal, 20).padding(.vertical, 16)
-            }.background(soft.opacity(0.64))
+            }.padding(.horizontal, 20).padding(.vertical, 14).background(paper)
+            ViewThatFits(in: .vertical) {
+                formContent.fixedSize(horizontal: false, vertical: true)
+                ScrollView { formContent }.scrollBounceBehavior(.basedOnSize)
+            }.frame(maxHeight: .infinity, alignment: .top).background(soft.opacity(0.64))
             Divider()
             HStack {
+                if !linkError.isEmpty { Text(linkError).font(.caption).foregroundStyle(.red) }
                 if let error { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
                 Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(PlannerActionStyle()).keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.focused($cancelFocused).buttonStyle(PlannerActionStyle()).keyboardShortcut(.cancelAction)
                 Button(editing ? "Save changes" : "Create task") {
                     if clearedDate && item.date == nil {
                         item.notificationMinutes = nil
                         item.repeatRule = .none
                     }
+                    let lines = linkDraft.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                    let links = lines.compactMap { URL(string: $0) }.filter { ["http", "https"].contains($0.scheme?.lowercased()) && $0.host != nil }
+                    guard links.count == lines.count else { linkError = "Enter a full http or https address on each line."; return }
+                    item.referenceURLs = links.isEmpty ? nil : links
+                    planner.defaults.set(openLinks ? links.map(\.absoluteString) : [], forKey: "focus.links." + item.id.uuidString)
                     save()
                 }.buttonStyle(PlannerActionStyle(primary: true)).keyboardShortcut(.defaultAction)
                     .disabled(!canSave).accessibilityIdentifier("task-save")
             }.padding(.horizontal, 20).padding(.vertical, 13)
-        }.plannerSheetSize(width: 502, height: expanded ? 610 : 490).modifier(PlannerSurface())
-            .environment(\.timeZone, calendar.timeZone).onAppear { titleFocused = true }
+        }.plannerSheetSize(width: 502, height: expanded ? 710 : 630).modifier(PlannerSurface())
+            .environment(\.timeZone, calendar.timeZone).onAppear {
+                if editing { cancelFocused = true }
+                linkDraft = (item.referenceURLs ?? []).map(\.absoluteString).joined(separator: "\n")
+                openLinks = !(planner.defaults.stringArray(forKey: "focus.links." + item.id.uuidString) ?? []).isEmpty
+            }
+    }
+
+    private var formContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 11) {
+                TaskDueControls(date: $item.date, allDay: $item.allDay, clearedDate: $clearedDate, repeatRule: $item.repeatRule, supportsRepeat: item.remote == nil, calendar: calendar)
+                if clearedDate && item.date == nil && item.notificationMinutes != nil {
+                    Text("Saving without a date also clears the alert.")
+                        .font(.caption).foregroundStyle(muted)
+                }
+                if !item.completed && !item.happens(on: planner.taskPlanningDate) {
+                    Divider()
+                    planningToggle
+                }
+            }
+            .padding(14).background(paper, in: RoundedRectangle(cornerRadius: 12))
+            TaskEstimateControls(minutes: $item.estimatedMinutes).plannerCard()
+            Picker("Task list", selection: $item.folder) {
+                Text("Unfiled").tag("")
+                ForEach(Array(Set(planner.folderNames + [item.folder])).filter { !$0.isEmpty }.sorted(), id: \.self) { name in Text(name).tag(name) }
+            }.onChange(of: item.folder) { _, name in
+                if item.apple == nil && planner.sharedLists.contains(where: { $0.name == name }) { destination = "" }
+            }
+            if item.remote != nil, let source = item.sourceName {
+                Label(source, systemImage: "arrow.triangle.2.circlepath").foregroundStyle(muted)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Notes", systemImage: "note.text").font(.callout.weight(.semibold))
+                TextField("Add notes…", text: $item.body, axis: .vertical)
+                    .textFieldStyle(.plain).lineLimit(2...6)
+                    .accessibilityLabel("Task notes")
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(paper, in: RoundedRectangle(cornerRadius: 12))
+            DisclosureGroup(isExpanded: $expanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    if item.date != nil {
+                        Picker("Alert", selection: $item.notificationMinutes) {
+                            Text("None").tag(Int?.none)
+                            ForEach(Array(Set([0,5,10,15,30,60,1440] + [item.notificationMinutes].compactMap { $0 })).sorted(), id: \.self) { minute in
+                                Text(minute == 0 ? "When due" : "\(plannerDuration(minutes: minute)) before").tag(Optional(minute))
+                            }
+                        }
+                    }
+                    TextField("Task links, one URL per line", text: $linkDraft, axis: .vertical).lineLimit(1...4)
+                    if !linkDraft.isEmpty { Toggle("Open these links when focus starts on this Mac", isOn: $openLinks) }
+                    Picker("Priority", selection: $item.priority) {
+                        ForEach(Array(Set([0, 1, 5, 9, item.priority])).sorted(), id: \.self) { priority in
+                            Text(priority == 0 ? "None" : priority <= 4 ? "High" : priority == 5 ? "Medium" : "Low").tag(priority)
+                        }
+                    }
+                    Picker("Status", selection: $item.state) {
+                        ForEach(TaskState.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    Divider()
+                    details
+                }.padding(.vertical, 10)
+            } label: { Text("More options").font(.callout.weight(.semibold)) }
+            .accessibilityIdentifier("task-options")
+        }.padding(.horizontal, 20).padding(.vertical, 10)
     }
 
     private var planningToggle: some View {
@@ -185,42 +158,4 @@ struct TaskEditor<Details: View>: View {
         }
     }
 
-    private var hasCustomDay: Bool {
-        guard let date = item.date else { return false }
-        return !calendar.isDateInToday(date) && !calendar.isDateInTomorrow(date)
-    }
-    private var customDayLabel: String {
-        guard hasCustomDay, let date = item.date else { return "Choose date…" }
-        return date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).month(.abbreviated).day())
-    }
-    private func dayButton(_ label: String, _ identifier: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label).font(.callout.weight(.medium)).lineLimit(1)
-                .frame(maxWidth: .infinity).padding(.vertical, 7)
-                .foregroundStyle(selected ? ink : muted)
-                .background(selected ? coral.opacity(0.16) : soft, in: Capsule()).contentShape(Capsule())
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(identifier)
-    }
-    private func setDay(_ day: Date) {
-        if let date = item.date, hasTime {
-            let components = calendar.dateComponents([.hour, .minute, .second], from: date)
-            item.date = calendar.date(bySettingHour: components.hour ?? 0, minute: components.minute ?? 0, second: components.second ?? 0, of: day)
-        } else {
-            item.date = calendar.startOfDay(for: day)
-            item.allDay = true
-        }
-    }
-    private func addTime() {
-        let now = Date.now
-        let day = item.date ?? now
-        let suggestion: Date
-        if let lastTime { suggestion = lastTime }
-        else if calendar.isDate(day, inSameDayAs: now) {
-            let nextHour = calendar.dateInterval(of: .hour, for: now)?.end ?? now
-            suggestion = calendar.isDate(nextHour, inSameDayAs: day) ? nextHour : now
-        } else { suggestion = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day }
-        let parts = calendar.dateComponents([.hour, .minute], from: suggestion)
-        item.date = calendar.date(bySettingHour: parts.hour ?? 9, minute: parts.minute ?? 0, second: 0, of: day)
-        item.allDay = false
-    }
 }

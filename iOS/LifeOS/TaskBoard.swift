@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
     @Published var issue: String?
     var didRefresh: ((PhoneTasks) -> Void)?
     lazy var mirror = TaskReminderBridge(defaults: defaults)
-    private let local: URL
+    let local: URL
     private let defaults: UserDefaults
     private let bookmarkKey = "LifeOS.workspace.bookmark"
 
@@ -52,6 +52,8 @@ import UniformTypeIdentifiers
                 defer { if access { scoped?.stopAccessingSecurityScopedResource() } }
                 await mirror.sync(roots:scoped.map { [$0,local] } ?? [local])
             }
+            let oldEstimates = mirror.remainingLegacyEstimates()
+            let oldOrder = mirror.legacyOrder
             let snapshot = try await Task.detached {
                 try FileManager.default.createDirectory(at: local.appending(path: "Items"), withIntermediateDirectories: true)
                 var result = try WorkspaceTaskFile.snapshot(local)
@@ -64,12 +66,24 @@ import UniformTypeIdentifiers
                         result.notice = remote.notice ?? result.notice
                     } catch { result.notice = error.localizedDescription }
                 }
-                result.rows.sort { ($0.created, $0.id.path) > ($1.created, $1.id.path) }
+                for index in result.rows.indices {
+                    let name = result.rows[index].id.lastPathComponent
+                    if result.rows[index].estimatedMinutes == nil {
+                        result.rows[index].estimatedMinutes = oldEstimates[name]
+                    }
+                    if result.rows[index].boardRank == nil, let position = oldOrder.firstIndex(of: name) {
+                        result.rows[index].boardRank = TaskOrder.value(rank: nil, created: result.rows[index].created, legacyIndex: position)
+                    }
+                }
+                result.rows.sort {
+                    (TaskOrder.value(rank: $0.boardRank, created: $0.created), $0.id.lastPathComponent) <
+                    (TaskOrder.value(rank: $1.boardRank, created: $1.created), $1.id.lastPathComponent)
+                }
                 return result
             }.value
             tasks = snapshot.rows
             ready = true
-            issue = snapshot.notice
+            issue = snapshot.notice ?? (mirror.enabled ? mirror.issue : nil)
         } catch { issue = error.localizedDescription }
     }
 
@@ -123,23 +137,43 @@ import UniformTypeIdentifiers
     func add(_ title: String, to lane: PlanningLane) async -> Bool {
         await mutate { try WorkspaceTaskFile.create(title: title, lane: lane, root: $0) }
     }
-    func update(_ task: WorkspaceTask, _ edit: WorkspaceTaskEdit) async {
+    @discardableResult func update(_ task: WorkspaceTask, _ edit: WorkspaceTaskEdit) async -> Bool {
         let source = task.id.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL
-        _ = await mutate(localOnly: source == local.standardizedFileURL) { root in
+        return await mutate(localOnly: source == local.standardizedFileURL) { root in
             guard root.standardizedFileURL == source else { throw TaskFileError.changed }
             try WorkspaceTaskFile.edit(task, edit)
         }
     }
+    func restore(_ archive: PersonalBackup, journal: Journal) async throws {
+        guard !busy else { throw TaskFileError.changed }
+        busy = true
+        do {
+            try archive.validate()
+            if mirror.enabled { mirror.pause() }
+            try archive.installMissingTasks(in: local) {
+                try journal.restore(archive.journal)
+                mirror.legacyEstimates = archive.journal.estimates ?? [:]
+                mirror.legacyOrder = archive.journal.taskOrder ?? []
+            }
+        } catch { busy = false; throw error }
+        busy = false
+        await refresh()
+    }
+
     func today(on day: Date) -> [WorkspaceTask] { tasks.filter { !$0.completed && $0.lane(on: day) == .today } }
 }
 
 struct MobileTaskRow: View {
     @EnvironmentObject var board: PhoneTasks
+    @EnvironmentObject var journal: Journal
     let task: WorkspaceTask
     @State private var editing = false
     @State private var confirmDelete = false
     var body: some View {
-        HStack(alignment: .center, spacing: 4) {
+        let key = task.id.lastPathComponent
+        let estimate = journal.minutes(for: task)
+        let isFocusing = journal.data.focusTimer?.key == key
+        HStack(alignment: .center, spacing: 6) {
             Button { Task { await board.update(task, .complete(!task.completed)) } } label: {
                 Image(systemName: task.completed ? "checkmark.circle.fill" : task.writable ? "circle" : "lock.circle")
                     .font(.title3.weight(.medium))
@@ -151,14 +185,38 @@ struct MobileTaskRow: View {
                 Text(task.title).font(.body.weight(.medium)).strikethrough(task.completed)
                     .foregroundStyle(task.completed ? Ink.muted : Ink.text)
                     .fixedSize(horizontal: false, vertical: true)
-                if !task.folder.isEmpty { Text(task.folder).font(.caption).foregroundStyle(Ink.muted) }
-                if let date = task.date {
-                    let overdue = !task.completed && (task.allDay ? Calendar.current.startOfDay(for: date) < Calendar.current.startOfDay(for: .now) : date < .now)
-                    Label("Due " + date.formatted(date: .abbreviated, time: task.allDay ? .omitted : .shortened), systemImage: "calendar")
-                        .font(.caption).foregroundStyle(overdue ? Ink.signal : Ink.muted)
+                HStack(spacing: 8) {
+                    if !task.completed {
+                        Text(ActivityStore.duration(Double(estimate)))
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(isFocusing ? Ink.paper : Ink.muted)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(isFocusing ? Ink.signal : Ink.raised, in: Capsule())
+                    }
+                    if !task.folder.isEmpty { Text(task.folder).font(.caption).foregroundStyle(Ink.muted) }
+                    if let date = task.date {
+                        let overdue = !task.completed && (task.allDay ? Calendar.current.startOfDay(for: date) < Calendar.current.startOfDay(for: .now) : date < .now)
+                        Label("Due " + date.formatted(date: .abbreviated, time: task.allDay ? .omitted : .shortened), systemImage: "calendar")
+                            .font(.caption).foregroundStyle(overdue ? Ink.signal : Ink.muted)
+                    }
                 }
             }.padding(.vertical, 5)
             Spacer(minLength: 4)
+            if !task.completed && !isFocusing {
+                Button {
+                    journal.change {
+                        $0.startFocus(key: key, title: task.title, minutes: estimate)
+                    }
+                } label: {
+                    Image(systemName: "play.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(Ink.signal)
+                        .frame(width: 40, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Focus on " + task.title)
+            }
             if task.writable {
                 Menu {
                     Button("Edit task", systemImage: "pencil") { editing = true }
@@ -183,33 +241,90 @@ struct MobileTaskRow: View {
 
 private struct PhoneTaskEditor: View {
     @EnvironmentObject var board: PhoneTasks
+    @EnvironmentObject var journal: Journal
     @Environment(\.dismiss) var dismiss
     let task: WorkspaceTask
     @State private var title: String
     @State private var due: Bool
     @State private var allDay: Bool
     @State private var date: Date
+    @State private var lane: PlanningLane
+    @State private var estimate: Int = 25
+    @State private var saving = false
+    @State private var failure: String?
+    @State private var initialEstimate: Int?
+    @State private var didLoad = false
     init(task:WorkspaceTask) {
         self.task = task
         _title = State(initialValue:task.title); _due = State(initialValue:task.date != nil)
         _allDay = State(initialValue:task.allDay); _date = State(initialValue:task.date ?? .now)
+        _lane = State(initialValue: task.lane(on: .now))
     }
     var body: some View {
         NavigationStack { Form {
-            TextField("Task title",text:$title)
-            Toggle("Due date",isOn:$due)
-            if due { Toggle("All day",isOn:$allDay); DatePicker("Due",selection:$date,displayedComponents:allDay ? [.date] : [.date,.hourAndMinute]) }
-        }.navigationTitle("Edit task").toolbar {
-            ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement:.confirmationAction) { Button("Save") { Task {
-                await board.update(task,.details(title,due ? (allDay ? Calendar.current.startOfDay(for:date) : date) : nil,due && allDay))
-                if board.issue == nil { dismiss() }
-            } }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || board.busy) }
-        } }
+            Section("Task") {
+                TextField("Task title",text:$title)
+                Picker("Lane", selection: $lane) {
+                    ForEach(PlanningLane.allCases, id: \.rawValue) { Text($0.rawValue).tag($0) }
+                }
+            }
+            if let failure { Text(failure).foregroundStyle(.red) }
+            Section("Estimate") {
+                QuickDurationChips(minutes: $estimate, maxMinutes: 60, options: [10, 15, 25, 45, 60])
+                Stepper(ActivityStore.duration(Double(estimate)), value: $estimate, in: 1...max(180, estimate), step: 5)
+            }
+            Section("Schedule") {
+                Toggle("Due date",isOn:$due)
+                if due { Toggle("All day",isOn:$allDay); DatePicker("Due",selection:$date,displayedComponents:allDay ? [.date] : [.date,.hourAndMinute]) }
+            }
+            if !task.completed && journal.data.focusTimer?.key != task.id.lastPathComponent {
+                Section {
+                    Button { save(start: true) } label: {
+                        Label("Start focus · \(ActivityStore.duration(Double(estimate)))", systemImage: "play.fill")
+                    }.disabled(unavailable)
+                }
+            }
+        }.navigationTitle("Edit task").onAppear {
+            guard !didLoad else { return }
+            didLoad = true
+            initialEstimate = task.estimatedMinutes
+            estimate = journal.minutes(for: task)
+        }.toolbar {
+            ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
+            ToolbarItem(placement:.confirmationAction) {
+                Button("Save") { save(start: false) }.disabled(unavailable)
+            }
+        }.interactiveDismissDisabled(saving) }
+    }
+
+    private var unavailable: Bool {
+        title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || board.busy || saving
+    }
+    private func save(start: Bool) {
+        guard !unavailable else { return }
+        saving = true
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = due ? (allDay ? Calendar.current.startOfDay(for: date) : date) : nil
+        let edit = WorkspaceTaskEdit.save(title: name, date: value, allDay: due && allDay,
+            lane: lane == task.lane(on: .now) ? nil : lane,
+            estimate: estimate == 25 && initialEstimate == nil ? nil : estimate)
+        Task {
+            defer { saving = false }
+            guard await board.update(task, edit) else {
+                failure = board.issue ?? "Save failed. Please retry."
+                return
+            }
+            if start && !journal.change({ $0.startFocus(key: task.id.lastPathComponent, title: name, minutes: estimate) }) {
+                failure = "Task saved. The timer could not start. Check storage and start it from the board."
+                return
+            }
+            dismiss()
+        }
     }
 }
 
 struct MobileTaskBoard: View {
+    let openShield: () -> Void
     @EnvironmentObject var board: PhoneTasks
     @State private var lane: PlanningLane = .today
     @State private var done = false
@@ -227,20 +342,19 @@ struct MobileTaskBoard: View {
                         Text("Task board").font(.system(.title2, design: .serif).weight(.medium))
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 0)
-                        if typeSize.isAccessibilitySize { ScreenTimeLink().labelStyle(.iconOnly) } else { ScreenTimeLink() }
+                        if typeSize.isAccessibilitySize { ScreenTimeLink(action: openShield).labelStyle(.iconOnly) } else { ScreenTimeLink(action: openShield) }
                     }
-                    Picker("Planning lane", selection: Binding(
-                        get: { done ? "Done" : lane.rawValue },
-                        set: { value in
-                            done = value == "Done"
-                            if let pick = PlanningLane(rawValue: value) { lane = pick }
-                        }
-                    )) {
-                        Text("Today").tag("Today")
-                        Text("Week").tag("This week")
-                        Text("Backlog").tag("Backlog")
-                        Text("Done").tag("Done")
-                    }.pickerStyle(.segmented)
+                    PillSegmentedBar(
+                        title: "Planning lane",
+                        options: [("Today", "Today"), ("Week", "This week"), ("Backlog", "Backlog"), ("Done", "Done")],
+                        selection: Binding(
+                            get: { done ? "Done" : lane.rawValue },
+                            set: { value in
+                                done = value == "Done"
+                                if let pick = PlanningLane(rawValue: value) { lane = pick }
+                            }
+                        )
+                    )
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             if board.ready && board.issue == nil {

@@ -12,23 +12,34 @@ struct TodaySnapshot: Codable, Hashable {
   let calories: Int
   let goal: Int?
   let partial: Bool
+  var hasKnownCalories: Bool?
   let tasks: Int?
   let scheduled: [Workout]
   let hadTraining: Bool
   let finishedTraining: Bool
   var updated: Date
+  private var showsCalories: Bool { hasKnownCalories ?? (calories > 0) }
   var foodLabel: String {
-    goal.map { calories > $0 ? "Calories over" : "Calories left" } ?? "Calories eaten"
+    guard showsCalories else {
+      if partial { return "Calories unknown" }
+      return hasKnownCalories == nil ? "No calories recorded" : "No food logged"
+    }
+    if partial { return "Known calories" }
+    return goal.map { calories > $0 ? "Calories over" : "Calories left" } ?? "Calories logged"
   }
-  var food: String { (partial ? "≈" : "") + String(goal.map { abs($0 - calories) } ?? calories) }
+  var food: String {
+    guard showsCalories else { return "—" }
+    return String(partial ? calories : goal.map { abs($0 - calories) } ?? calories)
+  }
+  var foodSummary: String { showsCalories ? "\(food) \(foodLabel.lowercased())" : foodLabel }
   func workout(at date: Date) -> Workout? { scheduled.first { $0.end > date } }
   func training(at date: Date) -> String {
     workout(at: date)?.title
-      ?? (finishedTraining ? "Training complete" : hadTraining ? "No more sessions" : "Rest day")
+      ?? (finishedTraining ? "Training complete" : hadTraining ? "No more sessions" : "No training planned")
   }
   static func blank(at date: Date) -> Self {
     .init(
-      day: Calendar.current.startOfDay(for: date), calories: 0, goal: nil, partial: false,
+      day: Calendar.current.startOfDay(for: date), calories: 0, goal: nil, partial: false, hasKnownCalories: false,
       tasks: nil, scheduled: [], hadTraining: false, finishedTraining: false, updated: .distantPast)
   }
 }

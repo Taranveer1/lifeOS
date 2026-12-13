@@ -27,14 +27,26 @@ struct ExternalEntry {
     var item: Item
     var aux = ""
 }
-enum Connector: String, CaseIterable { case google = "Google Calendar", obsidian = "Obsidian", notes = "Apple Notes", todoist = "Todoist", linear = "Linear", notion = "Notion", ticktick = "TickTick" }
+enum Connector: String, CaseIterable { case msTasks = "Microsoft To Do", msCalendar = "Microsoft Calendar", trello = "Trello", googleTasks = "Google Tasks", github = "GitHub Issues", asana = "Asana", clickup = "ClickUp", google = "Google Calendar", obsidian = "Obsidian", notes = "Apple Notes", todoist = "Todoist", linear = "Linear", notion = "Notion", ticktick = "TickTick" }
 
 struct IntegrationSettings: View {
     @EnvironmentObject var planner: Planner
     @State private var connection = Connector.obsidian
+    let showPicker: Bool
+    init(initial: Connector = .obsidian, showPicker: Bool = true) {
+        _connection = State(initialValue: initial)
+        self.showPicker = showPicker
+    }
     @State private var key = ""
+    @State private var trelloKey = ""
     @State private var location = ""
     @State private var status = ""
+    @AppStorage("ms.calendar.weeks") private var weeks = 2
+    @AppStorage("ms.calendar.accepted") private var acceptedOnly = false
+    @AppStorage("ms.tasks.completed") private var includeCompleted = true
+    @AppStorage("ms.tasks.completionSync") private var completionSync = true
+    @AppStorage("ms.calendar.deleteSync") private var deleteCalendar = false
+    @AppStorage("ms.tasks.deleteSync") private var unlinkTasks = false
     @State private var working = false
     @State private var writeBack = false
     @State private var autoSync = false
@@ -43,19 +55,73 @@ struct IntegrationSettings: View {
     @State private var calendars: [[String:Any]] = []
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Picker("Connection",selection:$connection) { ForEach(Connector.allCases,id:\.self) { Text($0.rawValue).tag($0) } }.disabled(working)
+            if showPicker { Picker("Connection",selection:$connection) { ForEach(Connector.allCases,id:\.self) { Text($0.rawValue).tag($0) } }.disabled(working) }
             switch connection {
-            case .google:
+            case .msCalendar, .msTasks:
+                TextField("Microsoft desktop application (client) ID", text: $client)
+                Button("Sign in with Microsoft…") {
+                    Task {
+                        working = true; defer { working = false }
+                        do {
+                            try await MicrosoftGraph.signIn(connection, client: client)
+                            calendars = try await MicrosoftGraph.folders(connection)
+                            location = calendars.first?["id"] as? String ?? ""
+                            status = "Connected."
+                        } catch { status = error.localizedDescription }
+                    }
+                }.disabled(client.isEmpty || working)
+                Button("Update lists") {
+                    Task {
+                        working = true; defer { working = false }
+                        do { calendars = try await MicrosoftGraph.folders(connection) } catch { status = error.localizedDescription }
+                    }
+                }
+                if calendars.isEmpty { TextField("Connected list or calendar ID", text: $location) }
+                else if connection == .msCalendar {
+                    ForEach(calendars.compactMap { $0["id"] as? String }, id: \.self) { id in
+                        let label = calendars.first { $0["id"] as? String == id }?["name"] as? String ?? id
+                        Toggle(label, isOn: Binding(get: { MicrosoftGraph.selections(location).contains(id) }, set: { chosen in
+                            var selection = Set(MicrosoftGraph.selections(location))
+                            if chosen { selection.insert(id) } else { selection.remove(id) }
+                            location = MicrosoftGraph.calendarSelection(Array(selection))
+                        }))
+                    }
+                } else {
+                    Picker("Sync from", selection: $location) {
+                        ForEach(calendars.compactMap { row -> String? in row["id"] as? String }, id: \.self) { id in
+                            Text(calendars.first { $0["id"] as? String == id }?[connection == .msTasks ? "displayName" : "name"] as? String ?? id).tag(id)
+                        }
+                    }
+                }
+                if connection == .msCalendar {
+                    Picker("Date range", selection: $weeks) {
+                        Text("Current week").tag(1); Text("Through next week").tag(2); Text("Through third week").tag(3)
+                    }
+                    Toggle("Accepted events only", isOn: $acceptedOnly)
+                    Toggle("Remove events deleted in Outlook", isOn: $deleteCalendar)
+                } else {
+                    Toggle("Include completed tasks", isOn: $includeCompleted)
+                    Toggle("Sync completion", isOn: $completionSync)
+                    Toggle("Unlink tasks deleted in To Do", isOn: $unlinkTasks)
+                }
+            case .google, .googleTasks:
                 TextField("Desktop OAuth client ID",text:$client)
                 SecureField("Desktop client secret",text:$key)
                 Button("Sign in with Google…") {
                     Task {
                         working = true; defer { working = false }
-                        do { try await GoogleCalendarAPI.signIn(client:client,secret:key); key = ""; calendars = try await GoogleCalendarAPI.calendars(); location = "primary"; status = "Connected." }
+                        do {
+                            try await GoogleCalendarAPI.signIn(client: client, secret: key, tasks: connection == .googleTasks)
+                            key = ""
+                            if connection == .google { calendars = try await GoogleCalendarAPI.calendars(); location = "primary" }
+                            else { location = "@default" }
+                            status = "Connected."
+                        }
                         catch { status = error.localizedDescription }
                     }
                 }.disabled(client.isEmpty || working)
-                if calendars.isEmpty { TextField("Calendar ID (primary by default)",text:$location) }
+                if connection == .googleTasks { TextField("Task list ID (or @default)", text: $location) }
+                else if calendars.isEmpty { TextField("Calendar ID (primary by default)",text:$location) }
                 else { Picker("Calendar",selection:$location) { Text("Primary").tag("primary"); ForEach(calendars.compactMap { $0["id"] as? String },id:\.self) { Text($0).tag($0) } } }
             case .obsidian:
                 Button("Choose vault…") {
@@ -69,6 +135,13 @@ struct IntegrationSettings: View {
                 Text("Import unlocked notes from this folder. Optional write-back supports plain notes. Rich notes and attachments stay read-only.").foregroundStyle(.secondary)
             default:
                 SecureField(connection == .ticktick ? "OAuth access token" : "Personal API token",text:$key)
+                if connection == .trello {
+                    SecureField("Trello API key", text: $trelloKey)
+                    TextField("Trello board ID", text: $location)
+                }
+                if connection == .github { TextField("Repository (owner/name)", text: $location) }
+                if connection == .asana { TextField("Asana project ID", text: $location) }
+                if connection == .clickup { TextField("ClickUp list ID", text: $location) }
                 if connection == .ticktick { TextField("TickTick project ID",text:$location) }
                 if connection == .notion { TextField("Task data source ID (optional)",text:$location) }
                 Text(connection == .notion ? "Import pages shared with your Notion integration." : connection == .linear ? "Sync assigned Linear issues and send completion changes back." : "Sync tasks from your connected account.").foregroundStyle(.secondary)
@@ -81,6 +154,7 @@ struct IntegrationSettings: View {
             if let failure = planner.integrationErrors[connection.rawValue] { Text(failure).font(.caption).foregroundStyle(.red) }
             Button(working ? "Syncing…" : "Sync now") { Task { await sync() } }.disabled(working)
             if !status.isEmpty { Text(status).font(.callout).textSelection(.enabled) }
+            if showPicker {
             Divider()
             Text("Google Calendar & Outlook").font(.headline)
             Text("Add the account to macOS Internet Accounts, enable Calendars, then select its calendars in Apple & iCloud.").foregroundStyle(.secondary)
@@ -92,16 +166,21 @@ struct IntegrationSettings: View {
                 components.scheme = "webcal"
                 if let url = components.url { NSWorkspace.shared.open(url) }
             }.disabled(feed.isEmpty)
+            }
         }.onChange(of:connection, initial:true) { _,value in
             autoSync = planner.defaults.bool(forKey:"connection.auto." + value.rawValue)
             writeBack = planner.defaults.object(forKey:"connection.write." + value.rawValue) as? Bool ?? [.obsidian,.todoist,.linear,.google].contains(value)
-            status = ""; key = ""; location = planner.defaults.string(forKey:value == .obsidian ? "vault.path" : "connection.scope." + value.rawValue) ?? ""
+            if value == .google || value == .googleTasks { client = UserDefaults.standard.string(forKey: value == .googleTasks ? "google.tasks.client" : "google.client") ?? "" }
+            calendars = []
+            if [.msTasks, .msCalendar].contains(value) { client = UserDefaults.standard.string(forKey: value.rawValue + " client") ?? Bundle.main.object(forInfoDictionaryKey: "LifeOSMicrosoftClientID") as? String ?? "" }
+            status = ""; key = ""; trelloKey = ""; location = planner.defaults.string(forKey:value == .obsidian ? "vault.path" : "connection.scope." + value.rawValue) ?? ""
         }
     }
     private func sync() async {
         working = true; defer { working = false }
         do {
-            if connection != .google && !key.isEmpty { try Vault.set(key,for:connection.rawValue); key = "" }
+            if connection == .trello && !trelloKey.isEmpty { try Vault.set(trelloKey, for: "Trello API key"); trelloKey = "" }
+            if connection != .google && connection != .googleTasks && !key.isEmpty { try Vault.set(key,for:connection.rawValue); key = "" }
             if connection == .google && location.isEmpty { location = "primary" }
             planner.defaults.set(location,forKey:"connection.scope." + connection.rawValue)
             let count = try await ConnectorSync.synchronize(connection,scope:location,planner:planner)
@@ -117,33 +196,61 @@ struct IntegrationSettings: View {
         guard let workspace = planner.workspace else { throw PlannerError.message("Choose a workspace first.") }
         guard running.insert(service).inserted else { throw PlannerError.message("A sync is already running.") }
         defer { running.remove(service) }
-        let entries = try await client.fetch(service, scope:scope)
+        let microsoft = [.msCalendar, .msTasks].contains(service)
+        let scopes = microsoft ? MicrosoftGraph.selections(scope) : [scope]
+        guard !scopes.isEmpty else { throw PlannerError.message("Select at least one list or calendar.") }
+        var client = client
+        client.microsoftWeeks = planner.defaults.object(forKey: "ms.calendar.weeks") as? Int ?? 2
+        client.microsoftAccepted = planner.defaults.bool(forKey: "ms.calendar.accepted")
+        let mirrorCompletion = service != .msTasks || (planner.defaults.object(forKey: "ms.tasks.completionSync") as? Bool ?? true)
+        let includeCompleted = service != .msTasks || (planner.defaults.object(forKey: "ms.tasks.completed") as? Bool ?? true)
+        var entries: [ExternalEntry] = []
+        for selection in scopes { entries += try await client.fetch(service, scope: selection) }
         let writable = planner.defaults.object(forKey:"connection.write." + service.rawValue) as? Bool ?? [.obsidian,.todoist,.linear,.google].contains(service)
         defer { planner.reloadDisk() }
         let local = Dictionary(try workspace.read().filter { $0.remote?.service == service.rawValue }.map { ($0.remote!.key,$0) },uniquingKeysWith:{ a,_ in a })
         var conflicts: [String] = []
-        for entry in entries {
-            let incoming = RemoteFields(entry.item)
-            if var item = local[entry.key], let baseline = item.remote?.snapshot {
+        for var entry in entries {
+            if let existing = local[entry.key], !mirrorCompletion { entry.item.completed = existing.completed }
+            var incoming = RemoteFields(entry.item)
+            if var item = local[entry.key], var baseline = item.remote?.snapshot {
+                if !mirrorCompletion { baseline.complete = item.completed; incoming.complete = item.completed }
                 if item.deleted { continue }
                 let readOnly = entry.item.readOnly || !writable
-                let changedMode = item.readOnly != readOnly || (service == .google && item.availableDuringEvent != entry.item.availableDuringEvent)
+                let changedMode = item.readOnly != readOnly || ([.google, .msCalendar].contains(service) && item.availableDuringEvent != entry.item.availableDuringEvent)
                 item.readOnly = readOnly
-                if service == .google { item.availableDuringEvent = entry.item.availableDuringEvent }
+                if [.google, .msCalendar].contains(service) { item.availableDuringEvent = entry.item.availableDuringEvent }
                 let current = RemoteFields(item)
                 if current == incoming { if baseline == incoming && !changedMode { continue } }
                 else if current != baseline {
                     if incoming != baseline || item.readOnly { conflicts.append(item.title); continue }
-                    try await client.push(service, entry:entry, local:item, scope:scope)
+                    let selection = microsoft ? String(entry.key.split(separator: "|", maxSplits: 1)[0]) : scope
+                    try await client.push(service, entry:entry, local:item, scope:selection)
                     item.remote?.snapshot = current; try workspace.write(item); continue
                 }
                 incoming.apply(to:&item); item.remote?.snapshot = incoming; try workspace.write(item)
             } else {
+                if !includeCompleted && entry.item.completed { continue }
                 var item = entry.item
                 item.readOnly = entry.item.readOnly || !writable
                 item.remote = RemoteLink(service:service.rawValue,key:entry.key,snapshot:incoming)
                 item.sourceName = service.rawValue
                 try workspace.write(item)
+            }
+        }
+        if microsoft && planner.defaults.bool(forKey: service == .msTasks ? "ms.tasks.deleteSync" : "ms.calendar.deleteSync") {
+            let seen = Set(entries.map(\.key))
+            let missing = local.values.filter { item in
+                guard let link = item.remote else { return false }
+                return !item.deleted && !seen.contains(link.key) && scopes.contains(String(link.key.split(separator: "|", maxSplits: 1).first ?? ""))
+            }
+            if !missing.isEmpty {
+                let headers = try await client.microsoftHeaders(service)
+                for var item in missing {
+                    guard let link = item.remote, try await MicrosoftGraph.isDeleted(service, remote: link, headers: headers, session: client.session) else { continue }
+                    if service == .msCalendar && RemoteFields(item) == link.snapshot { item.deleted = true }
+                    item.remote = nil; item.sourceName = nil; item.readOnly = false; try workspace.write(item)
+                }
             }
         }
         if !conflicts.isEmpty { throw PlannerError.message("Both copies changed. Preserved both versions for: " + conflicts.joined(separator:", ")) }
@@ -156,10 +263,18 @@ struct ConnectorClient {
     var session: URLSession = .shared
     var credential: (String) throws -> String = Vault.get
     var googleHeaders: () async throws -> [String: String] = GoogleCalendarAPI.headers
+    var googleTaskHeaders: () async throws -> [String: String] = { try await GoogleCalendarAPI.headers(tasks: true) }
+    var microsoftWeeks = 2
+    var microsoftAccepted = false
+    var microsoftHeaders: (Connector) async throws -> [String:String] = MicrosoftGraph.headers
     var notesScript: (String, [String]) throws -> NSAppleEventDescriptor = ConnectorClient.runNotesScript
 
     fileprivate func fetch(_ service: Connector, scope: String) async throws -> [ExternalEntry] {
         switch service {
+        case .msTasks, .msCalendar: return try await MicrosoftGraph.fetch(service, scope: scope, headers: microsoftHeaders(service), session: session, weeks: microsoftWeeks, acceptedOnly: microsoftAccepted)
+        case .trello: return try await fetchTrello(scope: scope)
+        case .googleTasks: return try await fetchGoogleTasks(scope: scope)
+        case .github, .asana, .clickup: return try await projectTasks(service, scope: scope)
         case .google: return try await GoogleCalendarAPI.events(scope, headers: try await googleHeaders(), session: session)
         case .obsidian:
             guard !scope.isEmpty else { throw PlannerError.message("Choose an Obsidian vault.") }
@@ -261,9 +376,9 @@ struct ConnectorClient {
         return entries
     }
     private func richText(_ value: Any?) -> String { (value as? [Object] ?? []).compactMap { $0["plain_text"] as? String }.joined() }
-    private func headers(_ service: Connector) throws -> [String:String] {
+    func headers(_ service: Connector) throws -> [String:String] {
         let key = try credential(service.rawValue)
-        var result = ["Authorization":service == .linear ? key : "Bearer " + key]
+        var result = ["Authorization":[.linear, .clickup].contains(service) ? key : "Bearer " + key]
         if service == .notion { result["Notion-Version"] = "2025-09-03" }
         return result
     }
@@ -291,6 +406,10 @@ struct ConnectorClient {
     fileprivate func push(_ service: Connector, entry: ExternalEntry, local: Item, scope: String) async throws {
         let d = URL(string:"https://api.todoist.com/api/v1/tasks")!.appendingPathComponent(entry.key)
         switch service {
+        case .msTasks, .msCalendar: try await MicrosoftGraph.push(service, scope: scope, local: local, entry: entry, headers: microsoftHeaders(service), session: session)
+        case .trello: try await pushTrello(entry: entry, item: local)
+        case .googleTasks: try await pushGoogleTask(entry: entry, item: local, scope: scope)
+        case .github, .asana, .clickup: try await pushProjectTask(service, entry: entry, item: local, scope: scope)
         case .google: try await GoogleCalendarAPI.push(local,entry:entry, headers: try await googleHeaders(), session: session)
         case .obsidian:
             if entry.item.kind == .task {
@@ -367,7 +486,7 @@ struct ConnectorClient {
 
         }
     }
-    private func parseDate(_ value: String?) -> Date? {
+    func parseDate(_ value: String?) -> Date? {
         guard let value else { return nil }
         if let instant = try? Date(value,strategy:.iso8601) { return instant }
         let format = DateFormatter(); format.locale = Locale(identifier:"en_US_POSIX")
@@ -414,5 +533,65 @@ struct ConnectorClient {
         var error: NSDictionary?
         guard let result = NSAppleScript(source:source)?.executeAppleEvent(event,error:&error), error == nil else { throw PlannerError.message(error?[NSAppleScript.errorMessage] as? String ?? "Apple Notes access is unavailable.") }
         return result
+    }
+}
+
+struct IntegrationCatalog: View {
+    @EnvironmentObject var planner: Planner
+    @State private var selected: Connector?
+    @State private var query = ""
+    @State private var webhookSettings = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PlannerSheetHeader(title: selected?.rawValue ?? "Integrations", icon: "square.grid.3x3", escapeCloses: true)
+            if let selected {
+                Button { self.selected = nil } label: { Label("All integrations", systemImage: "chevron.left") }
+                ScrollView {
+                    IntegrationSettings(initial: selected, showPicker: false)
+                        .id(selected).plannerCard().padding(2)
+                }
+            } else {
+                TextField("Search integrations", text: $query).textFieldStyle(.roundedBorder)
+                ScrollView {
+                    let groups: [(String, [Connector], String)] = [
+                        ("Calendars", [.msCalendar, .google], "calendar"),
+                        ("Task lists", [.msTasks, .googleTasks, .todoist, .ticktick], "checklist"),
+                        ("Projects", [.asana, .clickup, .github, .linear, .trello], "square.stack.3d.up"),
+                        ("Notes", [.notes, .notion, .obsidian], "note.text")
+                    ]
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(groups, id: \.0) { name, connectors, icon in
+                            let visible = connectors.filter { matches($0.rawValue) }
+                            if !visible.isEmpty {
+                                Text(name).font(.headline)
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 156))], spacing: 8) {
+                                    ForEach(visible, id: \.self) { service in
+                                        Button { selected = service } label: { tile(service.rawValue, icon: icon) }.buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                        if matches("Webhooks") {
+                            Text("Automation").font(.headline)
+                            Button { webhookSettings = true } label: { tile("Webhooks", icon: "arrow.down.to.line") }.buttonStyle(.plain)
+                        } else if !Connector.allCases.contains(where: { matches($0.rawValue) }) {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }.padding(2)
+                }
+            }
+        }.padding(16).frame(width: 630, height: 540).modifier(PlannerSurface())
+            .sheet(isPresented: $webhookSettings) { SharedListSettings(initialSection: "Webhooks").environmentObject(planner) }
+    }
+
+    private func matches(_ name: String) -> Bool { query.isEmpty || name.localizedCaseInsensitiveContains(query) }
+
+    private func tile(_ name: String, icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).foregroundStyle(.mint)
+            Text(name).font(.callout.weight(.medium))
+            Spacer(minLength: 0)
+        }.padding(12).frame(maxWidth: .infinity, minHeight: 58).background(soft, in: RoundedRectangle(cornerRadius: 10))
     }
 }

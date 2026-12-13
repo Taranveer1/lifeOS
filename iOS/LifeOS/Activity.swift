@@ -8,6 +8,7 @@ struct ActivitySession: Identifiable {
     var km: Double?
     var bpm: Double?
     var name: String
+    var endDate: Date?
 }
 
 @MainActor final class ActivityStore: ObservableObject {
@@ -23,6 +24,7 @@ struct ActivitySession: Identifiable {
     @Published var trends: [String: [DailyReading]] = [:]
     var dailyIndex = [String:[Date:Double]]()
     var elevatedMinutes = [Date:Set<Int>]()
+    var minutePeaks = [Int: Double]()
     var pulseMinutes = [Date:Set<Int>]()
     var workoutsByDay = [Date:[ActivitySession]]()
     private var historyLoaded: Date?
@@ -78,7 +80,7 @@ struct ActivitySession: Identifiable {
         async let sleep = overnightSleep(now: now, calendar: cal)
         let query = HKSampleQueryDescriptor(predicates: [.workout(historyThroughToday)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)])
         let full = historyLoaded.map { !cal.isDate($0,inSameDayAs:now) } ?? true
-        let since = cal.date(byAdding: .day, value: full ? -29 : -2, to: start)!
+        let since = cal.date(byAdding: .day, value: full ? -41 : -2, to: start)!
         async let current = historyWindow(from: since, to: now)
         async let sessions = query.result(for: store)
         let (s, e, minutes, rest) = await (stepCount, active, exercise, sleep)
@@ -88,7 +90,7 @@ struct ActivitySession: Identifiable {
         merge(window, from: since, until: nil)
         steps = s; energy = e; exerciseMinutes = minutes; sleepMinutes = rest
         workouts = (recent ?? []).map { w in
-            ActivitySession(id: w.uuid, date: w.startDate, minutes: w.duration / 60, km: w.totalDistance?.doubleValue(for: .meterUnit(with: .kilo)), bpm: w.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())), name: Self.name(w.workoutActivityType))
+            ActivitySession(id: w.uuid, date: w.startDate, minutes: w.duration / 60, km: w.totalDistance?.doubleValue(for: .meterUnit(with: .kilo)), bpm: w.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())), name: Self.name(w.workoutActivityType), endDate: w.endDate)
         }
         workoutsByDay = Dictionary(grouping:workouts) { cal.startOfDay(for:$0.date) }
         updated = now
@@ -104,6 +106,7 @@ struct ActivitySession: Identifiable {
 
     private struct HistoryWindow {
         var readings: [String: [DailyReading]]
+        var peaks: [Int: Double]
         var pulse: [Date: Set<Int>]
         var elevated: [Date: Set<Int>]
     }
@@ -111,9 +114,9 @@ struct ActivitySession: Identifiable {
     private func historyWindow(from start: Date, to end: Date) async -> HistoryWindow {
         async let metrics = loadTrends(from: start, to: end)
         async let heart = loadPulse(from: start, to: end)
-        let (load, pulse, elevated) = await heart
+        let (load, pulse, elevated, peaks) = await heart
         let readings = await metrics.merging(load) { _, new in new }
-        return HistoryWindow(readings: readings, pulse: pulse, elevated: elevated)
+        return HistoryWindow(readings: readings, peaks: peaks, pulse: pulse, elevated: elevated)
     }
 
     private func merge(_ window: HistoryWindow, from start: Date, until end: Date?) {
@@ -129,6 +132,11 @@ struct ActivitySession: Identifiable {
             }
             index[key] = values
         }
+        let lower = Int(start.timeIntervalSince1970 / 60)
+        let upper = end.map { Int($0.timeIntervalSince1970 / 60) } ?? Int.max
+        let first = Int(oldest.timeIntervalSince1970 / 60)
+        minutePeaks = minutePeaks.filter { $0.key >= first && !((lower..<upper).contains($0.key)) }
+        minutePeaks.merge(window.peaks) { _, new in new }
         dailyIndex = index
         trends = index.mapValues { values in
             values.map { DailyReading(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
@@ -168,9 +176,11 @@ struct ActivitySession: Identifiable {
         return (seconds + merged.duration) / 60
     }
     nonisolated static func duration(_ minutes: Double?) -> String {
-        guard let minutes else { return "—" }
+        guard let minutes, minutes.isFinite, minutes >= 0, minutes < Double(Int.max) else { return "—" }
+        if minutes > 0 && minutes < 1 { return "<1 min" }
         let m = Int(minutes.rounded())
-        return m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m"
+        if m < 60 { return "\(m) min" }
+        return m.isMultiple(of: 60) ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m"
     }
     private static func name(_ type: HKWorkoutActivityType) -> String {
         switch type {

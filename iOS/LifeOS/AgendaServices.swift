@@ -2,6 +2,11 @@ import EventKit
 import SwiftUI
 import UserNotifications
 
+struct PendingPublication: Codable {
+  let draft: PlanBlock
+  let previous: PlanBlock?
+}
+
 enum AgendaError: LocalizedError {
   case conflict, permission, outdated, persistence
   var errorDescription: String? {
@@ -76,6 +81,10 @@ enum AgendaError: LocalizedError {
     return result
   }
   func save(_ draft: PlanBlock, previous: PlanBlock?, journal: Journal, publish: Bool) throws {
+    if journal.data.pendingPublication != nil {
+      recoverPublication(journal)
+      guard journal.data.pendingPublication == nil else { throw AgendaError.persistence }
+    }
     let blocks = journal.data.blocks ?? []
     guard draft.start > .now, (1...720).contains(draft.minutes),
       blocks.first(where: { $0.id == draft.id }) == previous
@@ -104,21 +113,62 @@ enum AgendaError: LocalizedError {
         ?? EKEvent(eventStore: events)
       if event.calendar == nil { event.calendar = events.defaultCalendarForNewEvents }
       guard event.calendar?.allowsContentModifications == true else { throw AgendaError.permission }
+      guard journal.change({ $0.pendingPublication = PendingPublication(draft: draft, previous: previous) })
+      else { throw AgendaError.persistence }
       event.url = marker
       event.title = draft.title
       event.startDate = draft.start
       event.endDate = draft.end
-      try events.save(event, span: .thisEvent)
+      do { try events.save(event, span: .thisEvent) }
+      catch {
+        events.reset()
+        journal.change { $0.pendingPublication = nil }
+        throw error
+      }
       saved.eventID = event.eventIdentifier
     }
-    guard
-      journal.change({ data in
+    try commit(saved, previous: previous, journal: journal)
+  }
+
+  private func commit(_ saved: PlanBlock, previous: PlanBlock?, journal: Journal) throws {
+    guard journal.data.blocks?.first(where: { $0.id == saved.id }) == previous else { throw AgendaError.outdated }
+    guard journal.change({ data in
+        if saved.sport != .focus, data.fuelTargets?.isEmpty == false,
+           previous?.start != saved.start || previous?.minutes != saved.minutes {
+          data.reviewFuelTargets = true
+        }
+        data.pendingPublication = nil
         var list = data.blocks ?? []
         list.removeAll { $0.id == saved.id }
         list.append(saved)
         data.blocks = list
       })
     else { throw AgendaError.persistence }
+  }
+
+  /// Finish an interrupted save only when Calendar confirms the exact intended write.
+  /// Recovery is read-only on the Calendar side, including after restoring a backup.
+  func recoverPublication(_ journal: Journal) {
+    guard connected, let pending = journal.data.pendingPublication else { return }
+    var draft = pending.draft
+    let marker = "lifeos://session/\(draft.id.uuidString)"
+    let matches = events.events(matching: events.predicateForEvents(
+      withStart: draft.start.addingTimeInterval(-86400), end: draft.end.addingTimeInterval(86400),
+      calendars: nil)).filter { $0.url?.absoluteString == marker }
+    guard matches.count == 1, let event = matches.first, event.title == draft.title,
+          abs(event.startDate.timeIntervalSince(draft.start)) < 1,
+          abs(event.endDate.timeIntervalSince(draft.end)) < 1 else { return }
+    draft.eventID = event.eventIdentifier
+    do { try commit(draft, previous: pending.previous, journal: journal) }
+    catch { alertError = error.localizedDescription }
+  }
+
+  func calendarConflicts(_ sessions: [PlanBlock]) -> [PlanBlock] {
+    guard connected, let start = sessions.map(\.start).min(), let end = sessions.map(\.end).max() else { return [] }
+    let intervals = busy(from: start, to: end, excluding: nil, blocks: [])
+    return sessions.filter { session in
+      intervals.contains { $0.start < session.end && $0.end > session.start }
+    }
   }
 
   static func reminders(data: JournalData, tasks: [WorkspaceTask], now: Date) -> [(
@@ -141,11 +191,7 @@ enum AgendaError: LocalizedError {
         let blocks = (data.blocks ?? []).filter {
           !$0.completed && cal.isDate($0.start, inSameDayAs: day)
         }
-        let due = tasks.filter {
-          !$0.completed
-            && ($0.date.map { cal.isDate($0, inSameDayAs: day) }
-              ?? (offset == 0 && $0.lane(on: day) == .today))
-        }
+        let due = tasks.filter { !$0.completed && $0.onAgenda(day, now: now) }
         if settings.morning != false { add(
           "digest" + key, at(settings.digest), "Your LifeOS agenda",
           "\(blocks.count) scheduled sessions · \(due.count) tasks", "day:\(key)") }
@@ -167,9 +213,10 @@ enum AgendaError: LocalizedError {
             "block:\(block.id.uuidString)")
         }
         for task in due where settings.tasks != false {
+          let deadline = task.date.flatMap { cal.isDate($0, inSameDayAs: day) && !task.allDay ? $0 : nil }
           add(
             "task" + task.id.lastPathComponent + key,
-            task.date.flatMap { cal.startOfDay(for: $0) == $0 ? nil : $0 } ?? at(9), task.title,
+            deadline ?? at(9), task.title,
             "On your task list today", "task:\(task.id.lastPathComponent)")
         }
       }
@@ -186,6 +233,8 @@ enum AgendaError: LocalizedError {
 
   func reconcile(journal: Journal, board: PhoneTasks) {
     scheduling?.cancel()
+    // A missing snapshot cannot tell us which reminders are obsolete.
+    guard journal.readable, board.ready else { return }
     scheduling = Task {
       let center = UNUserNotificationCenter.current()
       let existing = await center.pendingNotificationRequests().filter {
@@ -195,8 +244,16 @@ enum AgendaError: LocalizedError {
       let desired = Self.reminders(data: journal.data, tasks: board.tasks, now: .now)
       let cal = Calendar.current
       let ids = Set(desired.map { $0.0 })
-      center.removePendingNotificationRequests(
-        withIdentifiers: existing.map(\.identifier).filter { !ids.contains($0) })
+      let obsolete = existing.filter { request in
+        if board.issue != nil,
+           (request.content.userInfo["route"] as? String)?.hasPrefix("task:") == true { return false }
+        return !ids.contains(request.identifier)
+      }.map(\.identifier)
+      if !obsolete.isEmpty {
+        await Task.detached(priority: .utility) {
+          UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: obsolete)
+        }.value
+      }
       for (id, date, title, body, route) in desired {
         guard !Task.isCancelled else { return }
         let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum LifeTab: Hashable { case home, tasks, food, activity }
+enum LifeTab: Hashable { case home, tasks, shield, food, activity }
 
 struct LifeHome: View {
     @EnvironmentObject private var journal: Journal
@@ -10,6 +10,7 @@ struct LifeHome: View {
     @Binding var tab: LifeTab
     @Binding var planSection: String
     @Binding var fitnessSection: String
+    var openCoach: () -> Void = {}
     @State private var workout: PlanBlock?
     @State private var adding = false
 
@@ -18,7 +19,7 @@ struct LifeHome: View {
             TimelineView(.periodic(from: .now, by: 60)) { tick in
                 let day = tick.date
                 let due = journal.ordered(board.today(on: day))
-                let hasFocus = journal.data.focusTimer != nil || !due.isEmpty
+                let hasFocus = journal.data.focusTimer != nil || due.contains { !$0.waiting }
                 let session = journal.sessions.first {
                     $0.sport != .focus && !$0.completed && $0.end > day
                         && Calendar.current.isDate($0.start, inSameDayAs: day)
@@ -28,11 +29,12 @@ struct LifeHome: View {
                     HStack(alignment: .center, spacing: 12) {
                         PageTitle(brand: day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), title: "Today")
                         if typeSize.isAccessibilitySize {
-                            ScreenTimeLink().labelStyle(.iconOnly)
+                            ScreenTimeLink { tab = .shield }.labelStyle(.iconOnly)
                         } else {
-                            ScreenTimeLink()
+                            ScreenTimeLink { tab = .shield }
                         }
                     }
+
 
                     if hasFocus {
                         FocusPanel()
@@ -42,26 +44,36 @@ struct LifeHome: View {
                         dayCard(day: day, session: nil)
                     }
 
-                    if hasFocus || session != nil || !board.ready || board.issue != nil {
-                        taskList(due)
-                    }
+                    glanceStrip(day: day, dueCount: due.count)
+                    if board.mirror.status == "Paused" { Text("Task sync paused · showing local tasks").font(.caption) }
                     if hasFocus, let session {
                         Button { workout = session } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: session.sport.symbol)
                                     .font(.title3).foregroundStyle(Ink.signal)
+                                    .frame(width: 38, height: 38)
+                                    .background(Ink.raised, in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(session.title).font(.headline)
                                     Text(sessionTime(session)).font(.subheadline).foregroundStyle(Ink.muted)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Ink.muted)
                             }.panel()
                         }.buttonStyle(.plain)
                     }
+                    if hasFocus || session != nil || !due.isEmpty || !board.ready || board.issue != nil {
+                        taskList(due, day: day)
+                    }
+                    if health.requested || session != nil { PerformancePanel(day: day) }
                     foodJournal(day: day)
-                    performance(on: day)
-                    ScreenTimeButton { BudgetSummary(now: day) }
+                    if !health.requested && session == nil { PerformancePanel(day: day) }
+                    DisclosureGroup("Daily insights") {
+                        LifeOSBriefCard(onAsk: openCoach)
+                        weekReview(ending: day)
+                    }.panel()
+                    Button { tab = .shield } label: { BudgetSummary(now: day) }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("today-screen-budget")
                     NotificationAccess(onboarding: true)
                 }.pageStyle()
@@ -74,35 +86,33 @@ struct LifeHome: View {
         .refreshable { await board.refresh(); await health.refresh() }
     }
 
+    private func weekReview(ending day: Date) -> some View {
+        let cal = Calendar.current
+        let days = (-6...0).compactMap { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: day)) }
+        let start = days.first ?? day
+        let sessions = journal.sessions.filter { $0.sport != .focus && $0.start >= start && $0.start <= day }
+        let totals = days.map { LoggedEnergy(journal.entries(on: $0)) }
+        let logged = totals.filter { $0.calories != nil || $0.isPartial }.count
+        let minutes = (journal.data.focusLog ?? []).filter { $0.completedAt >= start && $0.completedAt <= day }
+            .reduce(0) { $0 + $1.minutes }
+        return VStack(alignment: .leading, spacing: 8) {
+            Kicker("Last 7 days").foregroundStyle(Ink.muted)
+            LabeledContent("Focus on iPhone", value: ActivityStore.duration(minutes))
+            LabeledContent("Training completed", value: "\(sessions.filter(\.completed).count) of \(sessions.count)")
+            LabeledContent("Food logged", value: "\(logged) of 7 days")
+            if totals.contains(where: \.isPartial) {
+                Text("Some meals are missing calories.").foregroundStyle(Ink.muted)
+            }
+        }.font(.subheadline).padding(.top, 10)
+    }
+
     private func sessionTime(_ session: PlanBlock) -> String {
-        "\(session.start.formatted(date: .omitted, time: .shortened)) · \(session.minutes) min"
+        "\(session.start.formatted(date: .omitted, time: .shortened)) · \(ActivityStore.duration(Double(session.minutes)))"
     }
 
     private func openBoard() {
         planSection = "Tasks"
         tab = .tasks
-    }
-
-    @ViewBuilder private func performance(on day: Date) -> some View {
-        if health.requested || health.reading(.strain, day: day, blocks: journal.sessions).value != nil {
-            ScoreStrip()
-        } else {
-            Button {
-                fitnessSection = "Health"
-                tab = .activity
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "heart.text.square").font(.title2).foregroundStyle(Ink.signal)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Daily performance").font(.headline)
-                        Text("Set up sleep, recovery and strain in Health.")
-                            .font(.subheadline).foregroundStyle(Ink.muted)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Ink.muted)
-                }.multilineTextAlignment(.leading).panel()
-            }.buttonStyle(.plain)
-        }
     }
 
     private func dayCard(day: Date, session: PlanBlock?) -> some View {
@@ -129,10 +139,7 @@ struct LifeHome: View {
                 : AnyLayout(HStackLayout(spacing: 16))
             actions { dayActions(for: session) }
         }
-        .foregroundStyle(Ink.onHero)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Ink.hero, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .heroSurface(cornerRadius: 20)
     }
 
     @ViewBuilder private func dayActions(for session: PlanBlock?) -> some View {
@@ -155,8 +162,67 @@ struct LifeHome: View {
         }
     }
 
-    private func taskList(_ due: [WorkspaceTask]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func glanceStrip(day: Date, dueCount: Int) -> some View {
+        let entries = journal.entries(on: day)
+        let energy = LoggedEnergy(entries)
+        let food = energy.calories.map { "\($0.whole) \(energy.isPartial ? "known kcal" : "kcal")" }
+            ?? (entries.isEmpty ? "No entries" : "Calories unknown")
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Button { openBoard() } label: {
+                glanceTile(
+                    icon: "checkmark.circle",
+                    tint: Ink.forest,
+                    label: "Tasks",
+                    value: board.ready && board.issue == nil ? "\(dueCount) left" : "—"
+                )
+            }
+            Button { tab = .food } label: {
+                glanceTile(
+                    icon: "flame",
+                    tint: Ink.signal,
+                    label: "Food",
+                    value: food
+                )
+            }
+            Button { tab = .shield } label: {
+                glanceTile(
+                    icon: "hourglass",
+                    tint: Ink.citrus,
+                    label: "Shield",
+                    value: "Manage"
+                )
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func glanceTile(icon: String, tint: Color, label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.caption.weight(.semibold)).foregroundStyle(tint)
+                Text(label).font(.caption).foregroundStyle(Ink.muted)
+            }
+            Text(value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Ink.line.opacity(0.85), lineWidth: 0.75)
+        }
+    }
+
+    private func taskList(_ due: [WorkspaceTask], day: Date) -> some View {
+        let completedToday = board.tasks.filter {
+            $0.completed && $0.completedAt.map { Calendar.current.isDate($0, inSameDayAs: day) } == true
+        }.count
+        let totalToday = due.count + completedToday
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text("Task list").font(.system(.title2, design: .serif).weight(.medium)).accessibilityAddTraits(.isHeader)
                 if board.ready && board.issue == nil {
@@ -169,6 +235,16 @@ struct LifeHome: View {
                     Label("Add", systemImage: "plus").font(.subheadline.weight(.semibold))
                         .frame(minWidth: 44, minHeight: 44)
                 }.accessibilityLabel("Add today’s task")
+            }
+            if board.ready && board.issue == nil && totalToday > 0 {
+                HStack(spacing: 8) {
+                    ProgressView(value: Double(completedToday), total: Double(max(1, totalToday)))
+                        .tint(Ink.forest)
+                    Text("\(completedToday)/\(totalToday) done")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Ink.muted)
+                }
+                .padding(.bottom, 4)
             }
             if let error = board.issue {
                 Text(error).font(.subheadline).foregroundStyle(Ink.muted)
@@ -187,7 +263,7 @@ struct LifeHome: View {
                 Label("Open task board", systemImage: "arrow.right")
                     .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
             }
-        }
+        }.panel()
     }
 
     private func foodJournal(day: Date) -> some View {
@@ -195,7 +271,8 @@ struct LifeHome: View {
         let known = entries.filter { !$0.unknownEnergy }
         let calories = known.reduce(0) { $0 + $1.energy }
         let goal = journal.data.goal(on: day)
-        return VStack(alignment: .leading, spacing: 10) {
+        let macroGoals = journal.data.macroGoals
+        return VStack(alignment: .leading, spacing: 12) {
             Button { tab = .food } label: {
                 HStack {
                     Text("Food journal").font(.system(.title2, design: .serif).weight(.medium))
@@ -205,25 +282,36 @@ struct LifeHome: View {
             }.buttonStyle(.plain).accessibilityLabel("Open food journal")
 
             if let latest = entries.last {
-                if known.isEmpty {
-                    Text("Calories unknown").font(.subheadline).foregroundStyle(Ink.muted)
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(calories.whole)
-                            .font(.system(.title, design: .serif).weight(.medium)).monospacedDigit()
-                        Text(known.count == entries.count ? "kcal" : "known kcal")
-                            .font(.subheadline).foregroundStyle(Ink.muted)
+                HStack(spacing: 14) {
+                    if let goal, !known.isEmpty {
+                        RingGauge(progress: calories / Double(max(1, goal)), tint: Ink.signal, lineWidth: 5) {
+                            Image(systemName: "flame.fill").font(.caption).foregroundStyle(Ink.signal)
+                        }.frame(width: 44, height: 44)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        if known.isEmpty {
+                            Text("Calories unknown").font(.subheadline).foregroundStyle(Ink.muted)
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(calories.whole)
+                                    .font(.system(.title, design: .serif).weight(.medium)).monospacedDigit()
+                                Text(known.count == entries.count ? "kcal" : "known kcal")
+                                    .font(.subheadline).foregroundStyle(Ink.muted)
+                            }
+                        }
+                        if let goal {
+                            let remaining = Double(goal) - calories
+                            Text(known.count != entries.count ? "Daily goal · \(goal.formatted()) kcal" :
+                                (remaining >= 0 ? "\(remaining.whole) kcal left of \(goal.formatted())" :
+                                    "\((-remaining).whole) kcal above \(goal.formatted()) goal"))
+                                .font(.caption).foregroundStyle(Ink.muted)
+                        }
                     }
                 }
-                if let goal {
-                    let remaining = Double(goal) - calories
-                    Text(known.count != entries.count ? "Daily goal · \(goal.formatted()) kcal" :
-                        (remaining >= 0 ? "\(remaining.whole) kcal left of \(goal.formatted())" :
-                            "\((-remaining).whole) kcal above \(goal.formatted()) goal"))
-                        .font(.caption).foregroundStyle(Ink.muted)
-                }
+                MacroStrip(entries: entries, goals: macroGoals)
+                Divider()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(latest.meal.rawValue).font(.caption).foregroundStyle(Ink.muted)
+                    Text("Latest · \(latest.meal.rawValue)").font(.caption).foregroundStyle(Ink.muted)
                     Text(latest.food.name).font(.headline)
                     Text(latest.portionLabel + (latest.unknownEnergy ? " · Calories unknown" : " · \(latest.energy.whole) kcal"))
                         .font(.caption).foregroundStyle(Ink.muted)
@@ -233,7 +321,7 @@ struct LifeHome: View {
                     .font(.subheadline).foregroundStyle(Ink.muted)
             }
             FoodCaptureButtons(date: Calendar.current.startOfDay(for: day))
-        }
+        }.panel()
     }
 }
 
@@ -275,9 +363,8 @@ struct ProgressHub: View {
     @State private var program = false
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Progress view", selection: $program) {
-                Text("Weight").tag(false); Text("Program").tag(true)
-            }.pickerStyle(.segmented).padding(.horizontal, 20).padding(.vertical, 8)
+            PillSegmentedBar(title: "Progress view", options: [("Weight", false), ("Program", true)], selection: $program)
+                .padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: 620)
             if program { ProgramView() } else { WeightView() }
         }.background(Ink.paper)
     }
